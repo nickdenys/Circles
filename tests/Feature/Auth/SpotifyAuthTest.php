@@ -78,6 +78,30 @@ test('spotify callback updates existing user on subsequent login', function () {
     expect(User::count())->toBe(1);
 });
 
+test('spotify callback keeps the stored name when spotify returns the user id as display name', function (?string $displayName) {
+    $existingUser = User::factory()->create([
+        'spotify_id' => '116693709',
+        'name' => 'Nick Denys',
+    ]);
+
+    $spotifyUser = (new SocialiteUser)->map([
+        'id' => '116693709',
+        'name' => $displayName,
+        'avatar' => 'https://example.com/avatar.jpg',
+    ]);
+    $spotifyUser->token = 'fake-access-token';
+    $spotifyUser->refreshToken = 'fake-refresh-token';
+    $spotifyUser->expiresIn = 3600;
+
+    Socialite::fake('spotify', $spotifyUser);
+
+    $this->get(route('spotify.callback'))->assertRedirect(route('home'));
+
+    expect($existingUser->fresh())
+        ->name->toBe('Nick Denys')
+        ->spotify_token->toBe('fake-access-token');
+})->with(['id as display name' => '116693709', 'no display name' => null]);
+
 test('allowlisted spotify id is allowed to sign up', function () {
     Config::set('app.signup_allowlist', ['spotify_123']);
 

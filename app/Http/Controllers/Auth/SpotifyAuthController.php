@@ -48,23 +48,35 @@ class SpotifyAuthController extends Controller
             );
         }
 
-        $user = User::query()->updateOrCreate(
-            ['spotify_id' => $spotifyUser->getId()],
-            [
-                'name' => $spotifyUser->getName(),
-                'email' => $spotifyUser->getEmail(),
-                'avatar' => $spotifyUser->getAvatar(),
-                'spotify_token' => $spotifyUser->token,
-                'spotify_refresh_token' => $spotifyUser->refreshToken,
-                'spotify_token_expires_at' => now()->addSeconds($spotifyUser->expiresIn),
-            ],
-        );
+        $user = User::query()->firstOrNew(['spotify_id' => $spotifyUser->getId()]);
+
+        $user->fill([
+            'name' => $this->displayName($spotifyUser->getName(), $spotifyUser->getId(), $user->name),
+            'email' => $spotifyUser->getEmail(),
+            'avatar' => $spotifyUser->getAvatar(),
+            'spotify_token' => $spotifyUser->token,
+            'spotify_refresh_token' => $spotifyUser->refreshToken,
+            'spotify_token_expires_at' => now()->addSeconds($spotifyUser->expiresIn),
+        ])->save();
 
         $user->ensureSystemLists();
 
         Auth::login($user, remember: true);
 
         return redirect()->route('home');
+    }
+
+    /**
+     * Pick the name to store, ignoring Spotify's fallback of the bare user ID
+     * when a real name is already known.
+     */
+    private function displayName(?string $spotifyName, string $spotifyId, ?string $currentName): string
+    {
+        if (filled($spotifyName) && $spotifyName !== $spotifyId) {
+            return $spotifyName;
+        }
+
+        return $currentName ?? $spotifyId;
     }
 
     /**
