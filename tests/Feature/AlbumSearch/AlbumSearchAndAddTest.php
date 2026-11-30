@@ -23,13 +23,14 @@ test('add album dialog requires minimum 2 characters before searching', function
     expect($component)->toContain('value.trim().length < 2');
 });
 
-test('add album dialog displays results with image name and artist', function () {
+test('add album dialog displays results with image name artist and year', function () {
     $component = file_get_contents(resource_path('js/Pages/Lists/AddAlbumDialog.tsx'));
 
     expect($component)
         ->toContain('id="album-search-results"')
         ->toContain('result.name')
         ->toContain('result.artists')
+        ->toContain('result.year')
         ->toContain('result.image');
 });
 

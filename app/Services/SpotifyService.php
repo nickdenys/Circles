@@ -38,7 +38,7 @@ class SpotifyService
     /**
      * Search for albums on Spotify.
      *
-     * @return array<int, array{id: string, name: string, artists: string, image: string|null, uri: string}>
+     * @return array<int, array{id: string, name: string, artists: string, year: string|null, image: string|null, uri: string}>
      */
     public function searchAlbums(string $query, int $limit = 5): array
     {
@@ -66,6 +66,7 @@ class SpotifyService
             'id' => $album['id'],
             'name' => $album['name'],
             'artists' => implode(', ', array_column($album['artists'], 'name')),
+            'year' => isset($album['release_date']) ? substr($album['release_date'], 0, 4) : null,
             'image' => $album['images'][0]['url'] ?? null,
             'uri' => $album['uri'],
         ], $albums);

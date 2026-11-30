@@ -32,6 +32,7 @@ interface SearchResult {
     id: string;
     name: string;
     artists: string;
+    year: string | null;
     image: string | null;
     uri: string;
 }
@@ -565,7 +566,7 @@ function ResultRow({ result, adding, onAdd }: ResultRowProps) {
                         textOverflow: 'ellipsis',
                     }}
                 >
-                    {result.artists}
+                    {result.year ? `${result.artists} · ${result.year}` : result.artists}
                 </span>
             </span>
             <span

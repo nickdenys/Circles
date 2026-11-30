@@ -18,6 +18,7 @@ test('it returns search results from spotify', function () {
                         'id' => '4aawyAB9vmqN3uQ7FjRGTy',
                         'name' => 'Global Warming',
                         'artists' => [['name' => 'Pitbull']],
+                        'release_date' => '2012-11-16',
                         'images' => [['url' => 'https://i.scdn.co/image/test', 'height' => 640, 'width' => 640]],
                         'uri' => 'spotify:album:4aawyAB9vmqN3uQ7FjRGTy',
                     ],
@@ -25,6 +26,7 @@ test('it returns search results from spotify', function () {
                         'id' => '5ht7ItJgpBH7W6vJ5BqpPr',
                         'name' => 'Thriller',
                         'artists' => [['name' => 'Michael Jackson']],
+                        'release_date' => '1982',
                         'images' => [['url' => 'https://i.scdn.co/image/thriller', 'height' => 640, 'width' => 640]],
                         'uri' => 'spotify:album:5ht7ItJgpBH7W6vJ5BqpPr',
                     ],
@@ -37,7 +39,32 @@ test('it returns search results from spotify', function () {
         ->tool(SearchAlbums::class, ['query' => 'global warming'])
         ->assertOk()
         ->assertSee('Global Warming')
-        ->assertSee('Thriller');
+        ->assertSee('Thriller')
+        ->assertSee('"year":"2012"')
+        ->assertSee('"year":"1982"');
+});
+
+test('it returns a null year when spotify omits the release date', function () {
+    Http::fake([
+        'api.spotify.com/v1/search*' => Http::response([
+            'albums' => [
+                'items' => [
+                    [
+                        'id' => '4aawyAB9vmqN3uQ7FjRGTy',
+                        'name' => 'Global Warming',
+                        'artists' => [['name' => 'Pitbull']],
+                        'images' => [],
+                        'uri' => 'spotify:album:4aawyAB9vmqN3uQ7FjRGTy',
+                    ],
+                ],
+            ],
+        ]),
+    ]);
+
+    AlbumListServer::actingAs($this->user)
+        ->tool(SearchAlbums::class, ['query' => 'global warming'])
+        ->assertOk()
+        ->assertSee('"year":null');
 });
 
 test('it returns empty array when no match found', function () {
