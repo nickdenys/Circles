@@ -135,12 +135,10 @@ test('album card links to spotify uri', function () {
     expect($component)->toContain('href={album.spotifyUri}');
 });
 
-test('album card uses Card component with album-card class', function () {
+test('album card uses album-card class', function () {
     $component = file_get_contents(resource_path('js/Pages/Lists/Show.tsx'));
 
-    expect($component)
-        ->toContain('album-card')
-        ->toContain("from '@/components/ui/card'");
+    expect($component)->toContain('album-card');
 });
 
 test('empty state is hidden when albums exist', function () {

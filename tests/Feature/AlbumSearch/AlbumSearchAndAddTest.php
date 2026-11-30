@@ -134,10 +134,10 @@ test('show page updates album count after adding an album', function () {
         ->toContain('handleAlbumAdded');
 });
 
-test('show page appends new album to the list after adding', function () {
+test('show page puts a newly added album at the top of the list', function () {
     $component = file_get_contents(resource_path('js/Pages/Lists/Show.tsx'));
 
     expect($component)
         ->toContain('setOrderedAlbums')
-        ->toContain('[...prev, album]');
+        ->toContain('[album, ...prev');
 });

@@ -84,12 +84,11 @@ test('the show page renders the listening mode action bar', function () {
         ->toContain('I listened to this');
 });
 
-test('the listened button and grid click are gated to the listening mode', function () {
+test('the listened button is gated to the listening mode', function () {
     $content = file_get_contents(resource_path('js/Pages/Lists/Show.tsx'));
 
     expect($content)
         ->toContain("const isListening = mode === 'listening'")
-        ->toContain('isListening ? onMore : undefined')
         ->toContain('{isListening && (');
 });
 
