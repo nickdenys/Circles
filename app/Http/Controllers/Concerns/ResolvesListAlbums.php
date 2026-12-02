@@ -6,6 +6,7 @@ use App\Enums\AlbumSort;
 use App\Models\AlbumList;
 use App\Models\AlbumListAlbum;
 use Illuminate\Contracts\Pagination\Paginator;
+use Illuminate\Http\Request;
 
 trait ResolvesListAlbums
 {
@@ -28,11 +29,36 @@ trait ResolvesListAlbums
     }
 
     /**
-     * Paginate a list's albums with the list's stored sort applied.
+     * Resolve the requested release-year filter, which only the Listen Later list offers.
+     *
+     * @return 'current'|'older'|null
      */
-    protected function sortedAlbums(AlbumList $albumList, AlbumSort $sort, string $direction): Paginator
+    protected function resolveReleaseFilter(Request $request, AlbumList $albumList): ?string
+    {
+        $release = $request->input('release');
+
+        if (! $albumList->isSystem() || ! in_array($release, ['current', 'older'], true)) {
+            return null;
+        }
+
+        return $release;
+    }
+
+    /**
+     * Paginate a list's albums with the list's stored sort applied, optionally
+     * narrowed to releases from the current year or from earlier years.
+     *
+     * @param  'current'|'older'|null  $release
+     */
+    protected function sortedAlbums(AlbumList $albumList, AlbumSort $sort, string $direction, ?string $release = null): Paginator
     {
         $query = $albumList->albums();
+
+        $currentYear = (string) now()->year;
+
+        $query
+            ->when($release === 'current', fn ($query) => $query->whereRaw('substr(albums.release_date, 1, 4) = ?', [$currentYear]))
+            ->when($release === 'older', fn ($query) => $query->whereRaw('substr(albums.release_date, 1, 4) < ?', [$currentYear]));
 
         $sort->applyTo($query, $direction, $albumList->user_id);
 

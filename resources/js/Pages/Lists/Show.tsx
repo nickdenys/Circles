@@ -110,8 +110,12 @@ interface ShowProps {
     albums: PaginatedAlbums;
     sort: string;
     direction: 'asc' | 'desc';
+    release: ReleaseFilterValue;
+    currentYear: number;
     [key: string]: unknown;
 }
+
+type ReleaseFilterValue = 'current' | 'older' | null;
 
 type ViewMode = 'grid' | 'table';
 
@@ -316,11 +320,13 @@ function SortControl({
     sort,
     direction,
     isReviewedList,
+    release,
 }: {
     listId: number;
     sort: string;
     direction: 'asc' | 'desc';
     isReviewedList: boolean;
+    release: ReleaseFilterValue;
 }) {
     const [open, setOpen] = useState(false);
     const options: readonly { value: string; label: string }[] = isReviewedList
@@ -339,7 +345,7 @@ function SortControl({
                         : 'asc'
                     : DEFAULT_SORT_DIRECTION[value];
 
-        router.patch(`/lists/${listId}/sort`, { sort: value, direction: nextDirection }, {
+        router.patch(`/lists/${listId}/sort`, { sort: value, direction: nextDirection, release }, {
             preserveScroll: false,
         });
     }
@@ -414,6 +420,42 @@ function SortControl({
                 })}
             </PopoverContent>
         </Popover>
+    );
+}
+
+/**
+ * Narrows the Listen Later list to this year's releases or to everything older. Clicking
+ * the active chip again clears the filter and shows every album.
+ */
+function ReleaseFilter({ release, currentYear }: { release: ReleaseFilterValue; currentYear: number }) {
+    const options: { value: Exclude<ReleaseFilterValue, null>; label: string }[] = [
+        { value: 'current', label: String(currentYear) },
+        { value: 'older', label: 'Older' },
+    ];
+
+    function applyFilter(value: Exclude<ReleaseFilterValue, null>) {
+        const next = value === release ? null : value;
+
+        router.get(window.location.pathname, next ? { release: next } : {}, {
+            preserveScroll: false,
+        });
+    }
+
+    return (
+        <div style={{ display: 'flex', gap: 6, alignItems: 'center', flex: 'none' }}>
+            {options.map((option) => (
+                <Chip
+                    key={option.value}
+                    on={release === option.value}
+                    aria-pressed={release === option.value}
+                    onClick={() => applyFilter(option.value)}
+                    id={`release-filter-${option.value}`}
+                    style={{ padding: '8px 12px' }}
+                >
+                    {option.label}
+                </Chip>
+            ))}
+        </div>
     );
 }
 
@@ -1364,7 +1406,7 @@ function SortableTableRow({
     );
 }
 
-export default function Show({ list, albums, sort, direction }: ShowProps) {
+export default function Show({ list, albums, sort, direction, release, currentYear }: ShowProps) {
     const isManual = sort === 'manual';
     const isReviewedList = list.type === 'reviewed';
     const isMobile = useIsMobile();
@@ -1449,7 +1491,7 @@ export default function Show({ list, albums, sort, direction }: ShowProps) {
         setOrderedAlbums(albums.data);
         syncRef.current = { count: albums.data.length, firstId: albums.data[0]?.id };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [sort, direction]);
+    }, [sort, direction, release]);
 
     function handleDragStart(event: DragStartEvent) {
         if (!isManual) return;
@@ -1709,6 +1751,7 @@ export default function Show({ list, albums, sort, direction }: ShowProps) {
     }
 
     const hasAlbums = orderedAlbums.length > 0;
+    const showReleaseFilter = list.type === 'system' && (hasAlbums || release !== null);
     const runtimeStat = formatRuntimeStat(totalRuntimeMs);
 
     return (
@@ -1922,7 +1965,7 @@ export default function Show({ list, albums, sort, direction }: ShowProps) {
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
-                        margin: isMobile ? '16px 0' : '20px 0 22px',
+                        margin: isMobile ? (showReleaseFilter ? '16px 0 10px' : '16px 0') : '20px 0 22px',
                         flexWrap: isMobile ? 'nowrap' : 'wrap',
                         gap: isMobile ? 10 : 14,
                     }}
@@ -1947,8 +1990,12 @@ export default function Show({ list, albums, sort, direction }: ShowProps) {
                                     sort={sort}
                                     direction={direction}
                                     isReviewedList={isReviewedList}
+                                    release={release}
                                 />
                             </>
+                        )}
+                        {showReleaseFilter && !isMobile && (
+                            <ReleaseFilter release={release} currentYear={currentYear} />
                         )}
                     </div>
                     {hasAlbums && (
@@ -1991,6 +2038,12 @@ export default function Show({ list, albums, sort, direction }: ShowProps) {
                     )}
                 </div>
 
+                {showReleaseFilter && isMobile && (
+                    <div style={{ marginBottom: 16 }}>
+                        <ReleaseFilter release={release} currentYear={currentYear} />
+                    </div>
+                )}
+
                 {!hasAlbums ? (
                     <div
                         style={{
@@ -2013,14 +2066,22 @@ export default function Show({ list, albums, sort, direction }: ShowProps) {
                                 marginBottom: 6,
                             }}
                         >
-                            {isReviewedList ? 'No reviewed albums yet.' : 'Nothing filed here yet.'}
+                            {release
+                                ? release === 'current'
+                                    ? `No ${currentYear} releases here.`
+                                    : 'No older releases here.'
+                                : isReviewedList
+                                    ? 'No reviewed albums yet.'
+                                    : 'Nothing filed here yet.'}
                         </div>
                         <Label style={{ display: 'block', marginBottom: 20 }}>
-                            {isReviewedList
+                            {release
+                                ? 'Clear the filter to see every album in the list.'
+                                : isReviewedList
                                 ? "Rate an album from any list and it'll show up here."
                                 : 'No albums yet. Click "Add an Album" to get started.'}
                         </Label>
-                        {!isReviewedList && (
+                        {!isReviewedList && !release && (
                             <Button
                                 variant="primary"
                                 icon={Plus}

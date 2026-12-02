@@ -124,9 +124,10 @@ class AlbumListController extends Controller
         $albumList->loadCount('albums');
 
         [$sort, $direction] = $this->resolveSort($albumList);
+        $release = $this->resolveReleaseFilter($request, $albumList);
 
         if ($request->wantsJson()) {
-            $albums = $this->sortedAlbums($albumList, $sort, $direction);
+            $albums = $this->sortedAlbums($albumList, $sort, $direction, $release);
             $reviews = $this->reviewsFor($request, $albumList, $albums->getCollection()->pluck('id'));
 
             return response()->json([
@@ -163,8 +164,10 @@ class AlbumListController extends Controller
             ],
             'sort' => $sort->value,
             'direction' => $direction,
-            'albums' => Inertia::scroll(function () use ($request, $albumList, $sort, $direction) {
-                $paginator = $this->sortedAlbums($albumList, $sort, $direction);
+            'release' => $release,
+            'currentYear' => now()->year,
+            'albums' => Inertia::scroll(function () use ($request, $albumList, $sort, $direction, $release) {
+                $paginator = $this->sortedAlbums($albumList, $sort, $direction, $release);
                 $reviews = $this->reviewsFor($request, $albumList, $paginator->getCollection()->pluck('id'));
 
                 return $paginator->through(fn ($album) => [
@@ -187,13 +190,16 @@ class AlbumListController extends Controller
     }
 
     /**
-     * Update the list's stored sort setting.
+     * Update the list's stored sort setting, keeping any active release filter.
      */
     public function updateSort(UpdateAlbumListSortRequest $request, AlbumList $albumList): RedirectResponse
     {
         $albumList->update($request->validated());
 
-        return to_route('lists.show', ['listSlug' => $albumList->slug]);
+        return to_route('lists.show', array_filter([
+            'listSlug' => $albumList->slug,
+            'release' => $this->resolveReleaseFilter($request, $albumList),
+        ]));
     }
 
     /**

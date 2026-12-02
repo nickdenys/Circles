@@ -145,3 +145,59 @@ test('ensureSystemLists does not overwrite descriptions on lists that already ex
     expect($user->listenLaterList->fresh()->description)->toBe('My own note');
     expect($user->reviewedList->fresh()->description)->toBe('Custom');
 });
+
+test('the listen later list filters albums by release year', function () {
+    $this->travelTo(now()->setDate(2026, 6, 15));
+
+    $user = User::factory()->create();
+    $listenLater = $user->albumLists()->where('type', 'system')->first();
+
+    foreach (['This Year' => '2026-02-01', 'Year Only' => '2026', 'Last Year' => '2025-12-31', 'Old Year Only' => '1999'] as $title => $releaseDate) {
+        $listenLater->albums()->attach(\App\Models\Album::factory()->create(['title' => $title, 'release_date' => $releaseDate])->id);
+    }
+
+    $titlesFor = fn (?string $release) => collect(
+        $this->actingAs($user)
+            ->getJson(route('lists.show', ['listSlug' => $listenLater->slug, 'release' => $release]))
+            ->json('data')
+    )->pluck('title')->sort()->values()->all();
+
+    expect($titlesFor('current'))->toBe(['This Year', 'Year Only'])
+        ->and($titlesFor('older'))->toBe(['Last Year', 'Old Year Only'])
+        ->and($titlesFor(null))->toHaveCount(4)
+        ->and($titlesFor('bogus'))->toHaveCount(4);
+
+    $this->actingAs($user)
+        ->get(route('lists.show', ['listSlug' => $listenLater->slug, 'release' => 'older']))
+        ->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
+            ->where('release', 'older')
+            ->where('currentYear', 2026)
+            ->has('albums.data', 2)
+        );
+});
+
+test('the release filter is ignored on other lists', function () {
+    $user = User::factory()->create();
+    $list = AlbumList::factory()->create(['user_id' => $user->id]);
+    $list->albums()->attach(\App\Models\Album::factory()->create(['release_date' => '1999'])->id);
+
+    $this->actingAs($user)
+        ->get(route('lists.show', ['listSlug' => $list->slug, 'release' => 'current']))
+        ->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
+            ->where('release', null)
+            ->has('albums.data', 1)
+        );
+});
+
+test('changing the sort keeps the active release filter', function () {
+    $user = User::factory()->create();
+    $listenLater = $user->albumLists()->where('type', 'system')->first();
+
+    $this->actingAs($user)
+        ->patch(route('lists.sort.update', $listenLater->id), ['sort' => 'title', 'direction' => 'asc', 'release' => 'older'])
+        ->assertRedirect(route('lists.show', ['listSlug' => $listenLater->slug, 'release' => 'older']));
+
+    $this->actingAs($user)
+        ->patch(route('lists.sort.update', $listenLater->id), ['sort' => 'title', 'direction' => 'asc'])
+        ->assertRedirect(route('lists.show', ['listSlug' => $listenLater->slug]));
+});
