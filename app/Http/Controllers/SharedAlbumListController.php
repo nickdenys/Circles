@@ -40,7 +40,6 @@ class SharedAlbumListController extends Controller
                 'title' => $albumList->title,
                 'description' => $albumList->description,
                 'type' => $albumList->type,
-                'albumsCount' => $albumList->albums_count,
                 ...$this->listTotals($albumList),
             ],
             'albums' => Inertia::scroll(function () use ($albumList, $sort, $direction) {

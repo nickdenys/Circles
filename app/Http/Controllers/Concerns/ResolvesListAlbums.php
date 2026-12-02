@@ -54,11 +54,7 @@ trait ResolvesListAlbums
     {
         $query = $albumList->albums();
 
-        $currentYear = (string) now()->year;
-
-        $query
-            ->when($release === 'current', fn ($query) => $query->whereRaw('substr(albums.release_date, 1, 4) = ?', [$currentYear]))
-            ->when($release === 'older', fn ($query) => $query->whereRaw('substr(albums.release_date, 1, 4) < ?', [$currentYear]));
+        $this->applyReleaseFilter($query, $release);
 
         $sort->applyTo($query, $direction, $albumList->user_id);
 
@@ -66,19 +62,41 @@ trait ResolvesListAlbums
     }
 
     /**
-     * Summed track count and runtime across every album filed in the list.
+     * Narrow an albums query to releases from the current year or from earlier years.
      *
-     * @return array{totalTracks: int, totalRuntimeMs: int}
+     * @param  \Illuminate\Database\Eloquent\Builder<AlbumListAlbum>|\Illuminate\Database\Eloquent\Relations\BelongsToMany<\App\Models\Album, AlbumList>  $query
+     * @param  'current'|'older'|null  $release
      */
-    protected function listTotals(AlbumList $albumList): array
+    protected function applyReleaseFilter($query, ?string $release): void
     {
-        $totals = AlbumListAlbum::query()
+        $currentYear = (string) now()->year;
+
+        $query
+            ->when($release === 'current', fn ($query) => $query->whereRaw('substr(albums.release_date, 1, 4) = ?', [$currentYear]))
+            ->when($release === 'older', fn ($query) => $query->whereRaw('substr(albums.release_date, 1, 4) < ?', [$currentYear]));
+    }
+
+    /**
+     * Album count, summed track count and runtime across the albums filed in the
+     * list, narrowed by the release filter when one is active.
+     *
+     * @param  'current'|'older'|null  $release
+     * @return array{albumsCount: int, totalTracks: int, totalRuntimeMs: int}
+     */
+    protected function listTotals(AlbumList $albumList, ?string $release = null): array
+    {
+        $query = AlbumListAlbum::query()
             ->join('albums', 'albums.id', '=', 'album_album_list.album_id')
-            ->where('album_album_list.album_list_id', $albumList->id)
-            ->selectRaw('COALESCE(SUM(albums.total_tracks), 0) as total_tracks, COALESCE(SUM(albums.runtime_ms), 0) as runtime_ms')
+            ->where('album_album_list.album_list_id', $albumList->id);
+
+        $this->applyReleaseFilter($query, $release);
+
+        $totals = $query
+            ->selectRaw('COUNT(*) as albums_count, COALESCE(SUM(albums.total_tracks), 0) as total_tracks, COALESCE(SUM(albums.runtime_ms), 0) as runtime_ms')
             ->first();
 
         return [
+            'albumsCount' => (int) $totals->albums_count,
             'totalTracks' => (int) $totals->total_tracks,
             'totalRuntimeMs' => (int) $totals->runtime_ms,
         ];

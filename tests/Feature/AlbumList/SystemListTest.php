@@ -153,7 +153,7 @@ test('the listen later list filters albums by release year', function () {
     $listenLater = $user->albumLists()->where('type', 'system')->first();
 
     foreach (['This Year' => '2026-02-01', 'Year Only' => '2026', 'Last Year' => '2025-12-31', 'Old Year Only' => '1999'] as $title => $releaseDate) {
-        $listenLater->albums()->attach(\App\Models\Album::factory()->create(['title' => $title, 'release_date' => $releaseDate])->id);
+        $listenLater->albums()->attach(\App\Models\Album::factory()->create(['title' => $title, 'release_date' => $releaseDate, 'total_tracks' => strlen($title), 'runtime_ms' => strlen($title) * 1000])->id);
     }
 
     $titlesFor = fn (?string $release) => collect(
@@ -173,6 +173,16 @@ test('the listen later list filters albums by release year', function () {
             ->where('release', 'older')
             ->where('currentYear', 2026)
             ->has('albums.data', 2)
+            ->where('list.albumsCount', 2)
+            ->where('list.totalTracks', strlen('Last Year') + strlen('Old Year Only'))
+            ->where('list.totalRuntimeMs', (strlen('Last Year') + strlen('Old Year Only')) * 1000)
+        );
+
+    $this->actingAs($user)
+        ->get(route('lists.show', ['listSlug' => $listenLater->slug]))
+        ->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
+            ->where('list.albumsCount', 4)
+            ->where('list.totalTracks', strlen('This Year') + strlen('Year Only') + strlen('Last Year') + strlen('Old Year Only'))
         );
 });
 

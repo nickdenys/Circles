@@ -121,8 +121,6 @@ class AlbumListController extends Controller
 
         abort_unless($albumList->user_id === $request->user()->id, 403);
 
-        $albumList->loadCount('albums');
-
         [$sort, $direction] = $this->resolveSort($albumList);
         $release = $this->resolveReleaseFilter($request, $albumList);
 
@@ -157,10 +155,9 @@ class AlbumListController extends Controller
                 'description' => $albumList->description,
                 'type' => $albumList->type,
                 'mode' => $albumList->mode->value,
-                'albumsCount' => $albumList->albums_count,
                 'isShared' => $albumList->isShared(),
                 'shareUrl' => $albumList->shareUrl(),
-                ...$this->listTotals($albumList),
+                ...$this->listTotals($albumList, $release),
             ],
             'sort' => $sort->value,
             'direction' => $direction,
