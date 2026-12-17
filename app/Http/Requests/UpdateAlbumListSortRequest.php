@@ -19,7 +19,7 @@ class UpdateAlbumListSortRequest extends FormRequest
     /**
      * Get the validation rules that apply to the request.
      *
-     * The score sort is only available on the Reviewed list, the only list that carries ratings.
+     * The score sort is only available on lists that show scores.
      *
      * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
      */
@@ -27,7 +27,7 @@ class UpdateAlbumListSortRequest extends FormRequest
     {
         $sortRule = Rule::enum(AlbumSort::class);
 
-        if (! $this->route('albumList')->isReviewed()) {
+        if (! $this->route('albumList')->showsScores()) {
             $sortRule->except(AlbumSort::Score);
         }
 

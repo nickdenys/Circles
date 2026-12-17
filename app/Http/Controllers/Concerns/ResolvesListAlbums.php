@@ -12,7 +12,7 @@ trait ResolvesListAlbums
 {
     /**
      * Resolve the list's stored sort, falling back to manual for sorts that
-     * need reviews only the Reviewed list carries.
+     * need scores when the list does not show them.
      *
      * @return array{0: AlbumSort, 1: string}
      */
@@ -21,7 +21,7 @@ trait ResolvesListAlbums
         $sort = AlbumSort::coerce($albumList->sort);
         $direction = $albumList->direction === 'desc' ? 'desc' : 'asc';
 
-        if ($sort->requiresReviews() && ! $albumList->isReviewed()) {
+        if ($sort->requiresReviews() && ! $albumList->showsScores()) {
             $sort = AlbumSort::Manual;
         }
 

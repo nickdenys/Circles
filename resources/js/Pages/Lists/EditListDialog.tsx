@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 
 import { Button } from '@/components/kit/Button';
 import { CardModal } from '@/components/kit/CardModal';
+import { Label } from '@/components/kit/Label';
 import ConfirmSlugOverrideDialog, { type SlugHistoryConflict } from './ConfirmSlugOverrideDialog';
 import { DialogField } from './DialogField';
 
@@ -13,6 +14,7 @@ interface EditListDialogProps {
     listId: number;
     title: string;
     description: string | null;
+    showScores: boolean;
     open: boolean;
     onOpenChange: (open: boolean) => void;
 }
@@ -21,11 +23,13 @@ export default function EditListDialog({
     listId,
     title: initialTitle,
     description: initialDescription,
+    showScores: initialShowScores,
     open,
     onOpenChange,
 }: EditListDialogProps) {
     const [title, setTitle] = useState(initialTitle);
     const [description, setDescription] = useState(initialDescription ?? '');
+    const [showScores, setShowScores] = useState(initialShowScores);
     const [processing, setProcessing] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [conflict, setConflict] = useState<SlugHistoryConflict | null>(null);
@@ -34,10 +38,11 @@ export default function EditListDialog({
         if (open) {
             setTitle(initialTitle);
             setDescription(initialDescription ?? '');
+            setShowScores(initialShowScores);
             setErrors({});
             setConflict(null);
         }
-    }, [open, initialTitle, initialDescription]);
+    }, [open, initialTitle, initialDescription, initialShowScores]);
 
     function submit(force: boolean) {
         setProcessing(true);
@@ -47,6 +52,7 @@ export default function EditListDialog({
             .put(`/lists/${listId}`, {
                 title,
                 description,
+                show_scores: showScores,
                 force_slug: force,
             })
             .then(() => {
@@ -149,6 +155,41 @@ export default function EditListDialog({
                             optional
                             multiline
                         />
+                        <label
+                            htmlFor="edit-show-scores"
+                            style={{ display: 'flex', alignItems: 'flex-start', gap: 12, cursor: 'pointer' }}
+                        >
+                            <input
+                                id="edit-show-scores"
+                                type="checkbox"
+                                checked={showScores}
+                                onChange={(event) => setShowScores(event.target.checked)}
+                                style={{
+                                    width: 18,
+                                    height: 18,
+                                    margin: '1px 0 0',
+                                    flex: 'none',
+                                    accentColor: 'var(--accent)',
+                                    cursor: 'pointer',
+                                }}
+                            />
+                            <span>
+                                <Label ink style={{ display: 'block' }}>
+                                    Show scores
+                                </Label>
+                                <span
+                                    style={{
+                                        display: 'block',
+                                        marginTop: 4,
+                                        fontSize: 13,
+                                        lineHeight: 1.45,
+                                        color: 'var(--fg2)',
+                                    }}
+                                >
+                                    Show the score from your review next to each album, here and on the share link.
+                                </span>
+                            </span>
+                        </label>
                     </form>
                 </CardModal>
             )}

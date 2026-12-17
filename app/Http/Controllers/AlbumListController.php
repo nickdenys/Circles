@@ -155,6 +155,7 @@ class AlbumListController extends Controller
                 'description' => $albumList->description,
                 'type' => $albumList->type,
                 'mode' => $albumList->mode->value,
+                'showScores' => $albumList->showsScores(),
                 'isShared' => $albumList->isShared(),
                 'shareUrl' => $albumList->shareUrl(),
                 ...$this->listTotals($albumList, $release),
@@ -200,14 +201,14 @@ class AlbumListController extends Controller
     }
 
     /**
-     * Load the user's reviews keyed by album id for the given album ids, but only when the list is the Reviewed list.
+     * Load the user's reviews keyed by album id for the given album ids, but only when the list shows scores.
      *
      * @param  \Illuminate\Support\Collection<int, int>  $albumIds
      * @return \Illuminate\Database\Eloquent\Collection<int, \App\Models\AlbumReview>
      */
     private function reviewsFor(Request $request, AlbumList $albumList, $albumIds)
     {
-        if (! $albumList->isReviewed() || $albumIds->isEmpty()) {
+        if (! $albumList->showsScores() || $albumIds->isEmpty()) {
             return new EloquentCollection;
         }
 
@@ -226,7 +227,7 @@ class AlbumListController extends Controller
      */
     private function reviewPayloadFor(AlbumList $albumList, $reviews, int $albumId): array
     {
-        if (! $albumList->isReviewed()) {
+        if (! $albumList->showsScores()) {
             return [];
         }
 
@@ -332,6 +333,7 @@ class AlbumListController extends Controller
         $data = [
             'title' => $request->validated('title'),
             'description' => $request->validated('description'),
+            'show_scores' => $request->boolean('show_scores'),
         ];
 
         $oldSlug = $albumList->slug;

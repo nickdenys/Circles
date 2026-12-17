@@ -20,7 +20,7 @@ enum AlbumSort: string
     }
 
     /**
-     * Determine if this sort needs the user's reviews, which only the Reviewed list carries.
+     * Determine if this sort needs the user's scores, which only lists that show scores load.
      */
     public function requiresReviews(): bool
     {

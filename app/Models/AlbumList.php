@@ -37,6 +37,7 @@ class AlbumList extends Model
         'mode',
         'sort',
         'direction',
+        'show_scores',
         'share_hash',
         'shared_at',
     ];
@@ -50,6 +51,7 @@ class AlbumList extends Model
     {
         return [
             'mode' => AlbumListMode::class,
+            'show_scores' => 'boolean',
             'shared_at' => 'datetime',
         ];
     }
@@ -77,6 +79,15 @@ class AlbumList extends Model
     public function isReviewed(): bool
     {
         return $this->type === 'reviewed';
+    }
+
+    /**
+     * Determine if the list shows the owner's review scores: always on the
+     * Reviewed list, and on other lists once the owner switches it on.
+     */
+    public function showsScores(): bool
+    {
+        return $this->isReviewed() || $this->show_scores;
     }
 
     /**
