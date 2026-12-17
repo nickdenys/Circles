@@ -40,6 +40,7 @@ import {
     Play,
     Plus,
     RefreshCw,
+    Rows4,
     Share2,
     Star,
     StickyNote,
@@ -120,7 +121,17 @@ interface ShowProps {
 
 type ReleaseFilterValue = 'current' | 'older' | null;
 
-type ViewMode = 'grid' | 'table';
+type ViewMode = 'grid' | 'table' | 'list';
+
+/**
+ * Column template shared by the table header and its rows. The dense list view
+ * swaps the large cover for a thumbnail and gives the artist its own column.
+ */
+function tableColumns(dense: boolean): string {
+    return dense
+        ? '20px 26px 32px minmax(0, 1.2fr) minmax(0, 1fr) 72px 200px 50px 28px'
+        : '20px 26px 76px 1fr 72px 200px 50px 34px';
+}
 
 const HIGHLIGHT_DURATION_MS = 2600;
 
@@ -1035,6 +1046,7 @@ function TableAlbumRow({
     dragHandleProps,
     draggable,
     highlight,
+    dense = false,
 }: {
     album: AlbumItem;
     index: number;
@@ -1049,12 +1061,30 @@ function TableAlbumRow({
     dragHandleProps?: React.HTMLAttributes<HTMLSpanElement>;
     draggable: boolean;
     highlight?: AlbumHighlight;
+    dense?: boolean;
 }) {
     const [hover, setHover] = useState(false);
     const isMobile = useIsMobile();
     const isReviewedList = listType === 'reviewed';
     const releaseYear = album.releaseDate ? album.releaseDate.slice(0, 4) : '';
     const hasNote = !!album.note && album.note.trim().length > 0;
+    const coverSize = isMobile ? (dense ? 40 : 54) : dense ? 32 : 76;
+
+    /* The dense list view keeps each row to one line, so a note shows as an icon with the text on hover. */
+    const noteIndicator = dense && hasNote && (
+        <Tooltip>
+            <TooltipTrigger asChild>
+                <span
+                    className="album-note-indicator"
+                    aria-label={`Note: ${album.note}`}
+                    style={{ display: 'inline-flex', flex: 'none', color: 'var(--accent)' }}
+                >
+                    <StickyNote size={13} strokeWidth={2} />
+                </span>
+            </TooltipTrigger>
+            <TooltipContent className="max-w-80 whitespace-pre-wrap">{album.note}</TooltipContent>
+        </Tooltip>
+    );
 
     /* Mobile: one compact row, no hover-only affordances, note indented below. */
     if (isMobile) {
@@ -1075,8 +1105,8 @@ function TableAlbumRow({
                         display: 'flex',
                         alignItems: 'center',
                         gap: 12,
-                        padding: '10px 2px',
-                        minHeight: 72,
+                        padding: dense ? '6px 2px' : '10px 2px',
+                        minHeight: dense ? 52 : 72,
                     }}
                 >
                     <span
@@ -1098,20 +1128,20 @@ function TableAlbumRow({
                     </Label>
                     <div
                         style={{
-                            width: 54,
-                            height: 54,
+                            width: coverSize,
+                            height: coverSize,
                             flex: 'none',
-                            borderRadius: 8,
+                            borderRadius: dense ? 6 : 8,
                             overflow: 'hidden',
                             border: '1px solid var(--line)',
                         }}
                     >
-                        <AlbumCover album={album} size={54} radius={0} />
+                        <AlbumCover album={album} size={coverSize} radius={0} />
                     </div>
                     <div style={{ flex: 1, minWidth: 0 }}>
                         <div
                             style={{
-                                fontSize: 15.5,
+                                fontSize: dense ? 14.5 : 15.5,
                                 fontWeight: 600,
                                 letterSpacing: '-0.01em',
                                 whiteSpace: 'nowrap',
@@ -1133,12 +1163,14 @@ function TableAlbumRow({
                         >
                             {album.artists}
                         </div>
-                        <Label style={{ fontSize: 10, display: 'block', marginTop: 3 }}>
-                            {releaseYear && `${releaseYear} · `}
-                            {album.totalTracks} TRK
-                            {metric === 'runtime' &&
-                                ` · ${album.runtimeMs > 0 ? formatRuntimeShort(album.runtimeMs) : '—'}`}
-                        </Label>
+                        {!dense && (
+                            <Label style={{ fontSize: 10, display: 'block', marginTop: 3 }}>
+                                {releaseYear && `${releaseYear} · `}
+                                {album.totalTracks} TRK
+                                {metric === 'runtime' &&
+                                    ` · ${album.runtimeMs > 0 ? formatRuntimeShort(album.runtimeMs) : '—'}`}
+                            </Label>
+                        )}
                     </div>
                     {metric === 'rating' && (
                         <div style={{ flex: 'none' }}>
@@ -1162,7 +1194,7 @@ function TableAlbumRow({
                 {hasNote && (
                     <div
                         style={{
-                            padding: '0 2px 12px 84px',
+                            padding: dense ? '0 2px 8px 70px' : '0 2px 12px 84px',
                             display: 'flex',
                             flexDirection: 'column',
                             gap: 6,
@@ -1209,10 +1241,10 @@ function TableAlbumRow({
             <div
                 style={{
                     display: 'grid',
-                    gridTemplateColumns: '20px 26px 76px 1fr 72px 200px 50px 34px',
+                    gridTemplateColumns: tableColumns(dense),
                     alignItems: 'center',
                     gap: 14,
-                    padding: '10px 12px',
+                    padding: dense ? '4px 12px' : '10px 12px',
                     cursor: 'default',
                 }}
             >
@@ -1233,43 +1265,74 @@ function TableAlbumRow({
                 <Label style={{ textAlign: 'right' }}>{String(index + 1).padStart(2, '0')}</Label>
                 <div
                     style={{
-                        width: 76,
-                        height: 76,
-                        borderRadius: 9,
+                        width: coverSize,
+                        height: coverSize,
+                        borderRadius: dense ? 5 : 9,
                         overflow: 'hidden',
                         border: '1px solid var(--line)',
                         boxShadow: hover ? 'var(--shadow-sm)' : 'none',
                         transition: 'box-shadow var(--dur-fast)',
                     }}
                 >
-                    <AlbumCover album={album} size={76} radius={0} />
+                    <AlbumCover album={album} size={coverSize} radius={0} />
                 </div>
-                <div style={{ minWidth: 0 }}>
-                    <div
-                        style={{
-                            fontSize: 17,
-                            fontWeight: 600,
-                            letterSpacing: '-0.01em',
-                            whiteSpace: 'nowrap',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                        }}
-                    >
-                        {album.title}
+                {dense ? (
+                    <>
+                        <div style={{ minWidth: 0, display: 'flex', alignItems: 'center', gap: 6 }}>
+                            <span
+                                style={{
+                                    fontSize: 14.5,
+                                    fontWeight: 600,
+                                    letterSpacing: '-0.01em',
+                                    whiteSpace: 'nowrap',
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                }}
+                            >
+                                {album.title}
+                            </span>
+                            {noteIndicator}
+                        </div>
+                        <div
+                            style={{
+                                fontSize: 13.5,
+                                color: 'var(--fg2)',
+                                whiteSpace: 'nowrap',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                            }}
+                        >
+                            {album.artists}
+                        </div>
+                    </>
+                ) : (
+                    <div style={{ minWidth: 0 }}>
+                        <div
+                            style={{
+                                fontSize: 17,
+                                fontWeight: 600,
+                                letterSpacing: '-0.01em',
+                                whiteSpace: 'nowrap',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                            }}
+                        >
+                            {album.title}
+                        </div>
+                        <div
+                            style={{
+                                fontSize: 13.5,
+                                color: 'var(--fg2)',
+                                marginTop: 1,
+                                whiteSpace: 'nowrap',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                            }}
+                        >
+                            {album.artists}
+                        </div>
                     </div>
-                    <div
-                        style={{
-                            fontSize: 13.5,
-                            color: 'var(--fg2)',
-                            marginTop: 1,
-                            whiteSpace: 'nowrap',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                        }}
-                    >
-                        {album.artists}
-                    </div>
-                </div>
+                )}
                 <RowActionBar
                     album={album}
                     mode={mode}
@@ -1320,11 +1383,12 @@ function TableAlbumRow({
                         onRemove={onRemove}
                         onRate={onRate}
                         onEditNote={onEditNote}
+                        boxSize={dense ? 28 : 32}
                     />
                 </div>
             </div>
 
-            {hasNote && (
+            {hasNote && !dense && (
                 <div style={{ padding: '0 16px 13px 176px' }}>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 7, maxWidth: 620 }}>
                         <Label accent>Note</Label>
@@ -1360,6 +1424,7 @@ function SortableTableRow({
     onEditNote,
     draggable,
     highlight,
+    dense,
 }: {
     album: AlbumItem;
     index: number;
@@ -1373,6 +1438,7 @@ function SortableTableRow({
     onEditNote: () => void;
     draggable: boolean;
     highlight?: AlbumHighlight;
+    dense: boolean;
 }) {
     const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
         id: album.id,
@@ -1402,6 +1468,7 @@ function SortableTableRow({
                 onEditNote={onEditNote}
                 draggable={draggable}
                 highlight={highlight}
+                dense={dense}
                 dragHandleProps={draggable ? { ...attributes, ...listeners } : undefined}
             />
         </div>
@@ -1417,7 +1484,7 @@ export default function Show({ list, albums, sort, direction, release, currentYe
     const [viewMode, setViewMode] = useState<ViewMode>(() => {
         if (typeof window === 'undefined') return 'table';
         const stored = window.localStorage.getItem(`list-${list.id}-view`);
-        return stored === 'grid' ? 'grid' : 'table';
+        return stored === 'grid' || stored === 'list' ? stored : 'table';
     });
 
     function changeViewMode(mode: ViewMode) {
@@ -2005,7 +2072,7 @@ export default function Show({ list, albums, sort, direction, release, currentYe
                         <div style={{ display: 'flex', gap: 10, alignItems: 'center', flex: 'none' }}>
                             {!isMobile && (
                                 <Label style={{ fontSize: 10 }}>
-                                    {viewMode === 'grid' ? 'Grid' : 'Table'}
+                                    {viewMode === 'grid' ? 'Grid' : viewMode === 'list' ? 'List' : 'Table'}
                                 </Label>
                             )}
                             <div
@@ -2026,6 +2093,15 @@ export default function Show({ list, albums, sort, direction, release, currentYe
                                     active={viewMode === 'table'}
                                     onClick={() => changeViewMode('table')}
                                     id="view-mode-list"
+                                />
+                                <IconButton
+                                    icon={Rows4}
+                                    label="List"
+                                    size={18}
+                                    boxSize={isMobile ? 40 : 34}
+                                    active={viewMode === 'list'}
+                                    onClick={() => changeViewMode('list')}
+                                    id="view-mode-dense"
                                 />
                                 <IconButton
                                     icon={LayoutGrid}
@@ -2172,18 +2248,19 @@ export default function Show({ list, albums, sort, direction, release, currentYe
                             <div
                                 style={{
                                     display: 'grid',
-                                    gridTemplateColumns: '20px 26px 76px 1fr 72px 200px 50px 34px',
+                                    gridTemplateColumns: tableColumns(viewMode === 'list'),
                                     alignItems: 'center',
                                     gap: 14,
                                     padding: '0 12px 10px',
                                     borderBottom: '1px solid var(--line)',
-                                    marginBottom: 6,
+                                    marginBottom: viewMode === 'list' ? 4 : 6,
                                 }}
                             >
                                 <span />
                                 <Label style={{ textAlign: 'right' }}>#</Label>
                                 <span />
                                 <Label>Album</Label>
+                                {viewMode === 'list' && <Label>Artist</Label>}
                                 <span />
                                 <Label className="meta-col" style={{ textAlign: 'right' }}>
                                     Year · Tracks
@@ -2209,7 +2286,7 @@ export default function Show({ list, albums, sort, direction, release, currentYe
                                     style={{
                                         display: 'flex',
                                         flexDirection: 'column',
-                                        gap: isMobile ? 0 : 2,
+                                        gap: isMobile || viewMode === 'list' ? 0 : 2,
                                     }}
                                     loading={() => (
                                         <div
@@ -2244,6 +2321,7 @@ export default function Show({ list, albums, sort, direction, release, currentYe
                                             onEditNote={() => handleEditNote(album)}
                                             draggable={isManual && !isReviewedList}
                                             highlight={highlightedAlbums.get(album.id)}
+                                            dense={viewMode === 'list'}
                                         />
                                     ))}
                                 </InfiniteScroll>
@@ -2270,6 +2348,7 @@ export default function Show({ list, albums, sort, direction, release, currentYe
                                             onRate={() => {}}
                                             onEditNote={() => {}}
                                             draggable={false}
+                                            dense={viewMode === 'list'}
                                         />
                                     </div>
                                 )}

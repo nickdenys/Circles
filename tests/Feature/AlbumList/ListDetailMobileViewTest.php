@@ -34,10 +34,25 @@ test('the album table renders a compact single row on mobile', function () {
 
     expect($content)
         ->toContain('/* Mobile: one compact row, no hover-only affordances, note indented below. */')
-        ->toContain('<AlbumCover album={album} size={54} radius={0} />')
+        ->toContain('const coverSize = isMobile ? (dense ? 40 : 54) : dense ? 32 : 76;')
+        ->toContain('<AlbumCover album={album} size={coverSize} radius={0} />')
         ->toContain('boxSize={44}')
-        ->toContain("padding: '0 2px 12px 84px'")
-        ->toContain('gap: isMobile ? 0 : 2');
+        ->toContain("padding: dense ? '0 2px 8px 70px' : '0 2px 12px 84px'")
+        ->toContain("gap: isMobile || viewMode === 'list' ? 0 : 2");
+});
+
+test('the list view renders thin one-line rows next to the table and grid views', function () {
+    $content = file_get_contents(resource_path('js/Pages/Lists/Show.tsx'));
+
+    expect($content)
+        ->toContain("type ViewMode = 'grid' | 'table' | 'list';")
+        ->toContain("return stored === 'grid' || stored === 'list' ? stored : 'table';")
+        ->toContain('id="view-mode-dense"')
+        ->toContain("gridTemplateColumns: tableColumns(viewMode === 'list')")
+        ->toContain("{viewMode === 'list' && <Label>Artist</Label>}")
+        ->toContain("dense={viewMode === 'list'}")
+        ->toContain('className="album-note-indicator"')
+        ->toContain('{hasNote && !dense && (');
 });
 
 test('the desktop table header and meta column are dropped on mobile', function () {
@@ -93,5 +108,5 @@ test('the mobile row shows the reviewed score with the desktop score style', fun
 
     expect($content)
         ->toContain("                    {metric === 'rating' && (\n                        <div style={{ flex: 'none' }}>\n                            <Score value={album.rating ?? null} />\n                        </div>\n                    )}")
-        ->toContain("                            {metric === 'runtime' &&\n                                ` · \${album.runtimeMs > 0 ? formatRuntimeShort(album.runtimeMs) : '—'}`}");
+        ->toContain("                                {metric === 'runtime' &&\n                                    ` · \${album.runtimeMs > 0 ? formatRuntimeShort(album.runtimeMs) : '—'}`}");
 });
