@@ -77,6 +77,7 @@ interface AlbumListDetail {
     type: ListType;
     mode: ListMode;
     showScores: boolean;
+    autoAddReleaseYear: number | null;
     albumsCount: number;
     totalTracks: number;
     totalRuntimeMs: number;
@@ -2305,6 +2306,8 @@ export default function Show({ list, albums, sort, direction, release, currentYe
                 title={list.title}
                 description={list.description}
                 showScores={list.showScores}
+                autoAddReleaseYear={list.autoAddReleaseYear}
+                currentYear={currentYear}
                 open={editDialogOpen}
                 onOpenChange={setEditDialogOpen}
             />

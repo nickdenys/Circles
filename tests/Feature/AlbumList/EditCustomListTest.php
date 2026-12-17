@@ -70,6 +70,102 @@ test('user can switch scores on and off for a custom list', function () {
     expect($list->fresh()->show_scores)->toBeFalse();
 });
 
+test('user can set and clear the auto-add release year', function () {
+    $user = User::factory()->create();
+    $list = AlbumList::factory()->for($user)->create(['title' => 'Best of 2026']);
+
+    $this->actingAs($user)
+        ->put(route('lists.update', $list), ['title' => 'Best of 2026', 'auto_add_release_year' => 2026]);
+
+    expect($list->fresh()->auto_add_release_year)->toBe(2026);
+
+    $this->actingAs($user)
+        ->get(route('lists.show', $list->fresh()))
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('list.autoAddReleaseYear', 2026));
+
+    $this->actingAs($user)
+        ->put(route('lists.update', $list), ['title' => 'Best of 2026', 'auto_add_release_year' => null]);
+
+    expect($list->fresh()->auto_add_release_year)->toBeNull();
+});
+
+test('turning on auto-add files the albums already reviewed from that year at the bottom', function () {
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+    $list = AlbumList::factory()->for($user)->create(['title' => 'Best of 2026']);
+
+    $kept = Album::factory()->create(['release_date' => '2026-01-10']);
+    $older = Album::factory()->create(['release_date' => '2026-06-01']);
+    $newer = Album::factory()->create(['release_date' => '2026']);
+    $lastYear = Album::factory()->create(['release_date' => '2025-12-31']);
+    $theirs = Album::factory()->create(['release_date' => '2026-02-02']);
+    $list->albums()->attach($kept->id, ['position' => 1]);
+
+    AlbumReview::factory()->create(['user_id' => $user->id, 'album_id' => $kept->id, 'created_at' => now()->subDays(5)]);
+    AlbumReview::factory()->create(['user_id' => $user->id, 'album_id' => $newer->id, 'created_at' => now()->subDay()]);
+    AlbumReview::factory()->create(['user_id' => $user->id, 'album_id' => $older->id, 'created_at' => now()->subDays(3)]);
+    AlbumReview::factory()->create(['user_id' => $user->id, 'album_id' => $lastYear->id]);
+    AlbumReview::factory()->create(['user_id' => $other->id, 'album_id' => $theirs->id]);
+
+    $this->actingAs($user)
+        ->put(route('lists.update', $list), ['title' => 'Best of 2026', 'auto_add_release_year' => 2026]);
+
+    expect($list->albums()->pluck('albums.id')->all())->toBe([$kept->id, $older->id, $newer->id]);
+
+    $list->albums()->detach($older->id);
+
+    $this->actingAs($user)
+        ->put(route('lists.update', $list), ['title' => 'Best of 2026', 'auto_add_release_year' => 2026]);
+
+    expect($list->albums()->pluck('albums.id')->all())->toBe([$kept->id, $newer->id]);
+});
+
+test('switching auto-add off and on again leaves out albums removed by hand', function () {
+    $user = User::factory()->create();
+    $list = AlbumList::factory()->for($user)->create(['title' => 'Best of 2026']);
+    $kept = Album::factory()->create(['release_date' => '2026-01-10']);
+    $removed = Album::factory()->create(['release_date' => '2026-02-10']);
+    AlbumReview::factory()->create(['user_id' => $user->id, 'album_id' => $kept->id]);
+    AlbumReview::factory()->create(['user_id' => $user->id, 'album_id' => $removed->id]);
+
+    $save = fn (?int $year) => $this->actingAs($user)
+        ->put(route('lists.update', $list), ['title' => 'Best of 2026', 'auto_add_release_year' => $year]);
+
+    $save(2026);
+    $this->actingAs($user)->delete(route('lists.albums.destroy', [$list, $removed]));
+    $save(null);
+    $save(2026);
+
+    expect($list->albums()->pluck('albums.id')->all())->toBe([$kept->id]);
+});
+
+test('saving without the list options keeps them as they were', function () {
+    $user = User::factory()->create();
+    $list = AlbumList::factory()->for($user)->create([
+        'title' => 'Best of 2026',
+        'show_scores' => true,
+        'auto_add_release_year' => 2026,
+    ]);
+
+    $this->actingAs($user)
+        ->put(route('lists.update', $list), ['title' => 'Best of the year']);
+
+    expect($list->fresh())
+        ->show_scores->toBeTrue()
+        ->auto_add_release_year->toBe(2026);
+});
+
+test('the auto-add release year must be a year', function () {
+    $user = User::factory()->create();
+    $list = AlbumList::factory()->for($user)->create(['title' => 'Best of 2026']);
+
+    $this->actingAs($user)
+        ->putJson(route('lists.update', $list), ['title' => 'Best of 2026', 'auto_add_release_year' => 'soon'])
+        ->assertJsonValidationErrors(['auto_add_release_year' => 'Enter a release year, like 2026.']);
+
+    expect($list->fresh()->auto_add_release_year)->toBeNull();
+});
+
 test('a custom list with scores on carries the owner ratings and reviews', function () {
     $user = User::factory()->create();
     $other = User::factory()->create();

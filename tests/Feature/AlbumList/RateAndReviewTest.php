@@ -500,3 +500,115 @@ test('the Reviewed list uses its own empty-state copy', function () {
         ->toContain("Rate an album from any list and it'll show up here.")
         ->toContain('isReviewedList');
 });
+
+test('reviewing an album files it at the bottom of lists that auto-add its release year', function () {
+    $user = User::factory()->create();
+    $bestOf = AlbumList::factory()->for($user)->create(['auto_add_release_year' => 2026]);
+    $otherYear = AlbumList::factory()->for($user)->create(['auto_add_release_year' => 2025]);
+    $plain = AlbumList::factory()->for($user)->create();
+
+    foreach ([1, 2] as $position) {
+        $bestOf->albums()->attach(Album::factory()->create()->id, ['position' => $position]);
+    }
+
+    $fresh = Album::factory()->create(['release_date' => '2026-03-14']);
+    $old = Album::factory()->create(['release_date' => '2019']);
+    $user->listenLaterList->albums()->attach($fresh->id, ['position' => 1]);
+    $user->listenLaterList->albums()->attach($old->id, ['position' => 2]);
+
+    foreach ([$fresh, $old] as $album) {
+        $this->actingAs($user)
+            ->postJson(route('lists.albums.review.store', [$user->listenLaterList, $album]), ['rating' => 4.0])
+            ->assertSuccessful();
+    }
+
+    expect($bestOf->albums()->pluck('albums.id')->last())->toBe($fresh->id)
+        ->and($bestOf->albums()->where('album_id', $fresh->id)->first()->pivot->position)->toBe(3)
+        ->and($bestOf->albums()->where('album_id', $old->id)->exists())->toBeFalse()
+        ->and($otherYear->albums()->count())->toBe(0)
+        ->and($plain->albums()->count())->toBe(0);
+});
+
+test('editing a review keeps the auto-add list ranking and does not re-add a removed album', function () {
+    $user = User::factory()->create();
+    $bestOf = AlbumList::factory()->for($user)->create(['auto_add_release_year' => 2026]);
+    $first = Album::factory()->create(['release_date' => '2026-01-01']);
+    $second = Album::factory()->create(['release_date' => '2026-02-01']);
+
+    foreach ([$first, $second] as $position => $album) {
+        $user->listenLaterList->albums()->attach($album->id, ['position' => $position + 1]);
+        $this->actingAs($user)
+            ->postJson(route('lists.albums.review.store', [$user->listenLaterList, $album]), ['rating' => 3.0])
+            ->assertSuccessful();
+    }
+
+    $bestOf->albums()->updateExistingPivot($second->id, ['position' => 0]);
+    $bestOf->albums()->detach($first->id);
+
+    foreach ([$first, $second] as $album) {
+        $this->actingAs($user)
+            ->postJson(route('lists.albums.review.store', [$user->reviewedList, $album]), ['rating' => 5.0])
+            ->assertSuccessful();
+    }
+
+    expect($bestOf->albums()->pluck('albums.id')->all())->toBe([$second->id])
+        ->and($bestOf->albums()->first()->pivot->position)->toBe(0);
+});
+
+test('deleting a review takes the album off lists that auto-added its release year', function () {
+    $user = User::factory()->create();
+    $bestOf = AlbumList::factory()->for($user)->create(['auto_add_release_year' => 2026]);
+    $handPicked = AlbumList::factory()->for($user)->create();
+    $album = Album::factory()->create(['release_date' => '2026-05-01']);
+    $user->listenLaterList->albums()->attach($album->id, ['position' => 1]);
+
+    $this->actingAs($user)
+        ->postJson(route('lists.albums.review.store', [$user->listenLaterList, $album]), ['rating' => 4.0])
+        ->assertSuccessful();
+
+    $handPicked->albums()->attach($album->id, ['position' => 1]);
+
+    expect($bestOf->albums()->where('album_id', $album->id)->exists())->toBeTrue();
+
+    $this->actingAs($user)
+        ->deleteJson(route('lists.albums.review.destroy', [$user->reviewedList, $album]))
+        ->assertSuccessful();
+
+    expect($bestOf->albums()->where('album_id', $album->id)->exists())->toBeFalse()
+        ->and($handPicked->albums()->where('album_id', $album->id)->exists())->toBeTrue()
+        ->and($user->listenLaterList->albums()->where('album_id', $album->id)->exists())->toBeTrue();
+});
+
+test('deleting a review keeps a copy the owner placed on an auto-add list by hand', function () {
+    $user = User::factory()->create();
+    $bestOf = AlbumList::factory()->for($user)->create(['auto_add_release_year' => 2026]);
+    $album = Album::factory()->create(['release_date' => '2026-05-01']);
+    $bestOf->albums()->attach($album->id, ['position' => 1, 'note' => 'Album of the year']);
+    $user->listenLaterList->albums()->attach($album->id, ['position' => 1]);
+
+    $this->actingAs($user)
+        ->postJson(route('lists.albums.review.store', [$user->listenLaterList, $album]), ['rating' => 4.0])
+        ->assertSuccessful();
+
+    $this->actingAs($user)
+        ->deleteJson(route('lists.albums.review.destroy', [$user->reviewedList, $album]))
+        ->assertSuccessful();
+
+    expect($bestOf->albums()->where('album_id', $album->id)->first()?->pivot->note)->toBe('Album of the year');
+});
+
+test('a new review does not put back an album the owner removed from an auto-add list', function () {
+    $user = User::factory()->create();
+    $bestOf = AlbumList::factory()->for($user)->create(['auto_add_release_year' => 2026]);
+    $album = Album::factory()->create(['release_date' => '2026-05-01']);
+    $bestOf->albums()->attach($album->id, ['position' => 1]);
+
+    $this->actingAs($user)->delete(route('lists.albums.destroy', [$bestOf, $album]));
+
+    $user->listenLaterList->albums()->attach($album->id, ['position' => 1]);
+    $this->actingAs($user)
+        ->postJson(route('lists.albums.review.store', [$user->listenLaterList, $album]), ['rating' => 4.0])
+        ->assertSuccessful();
+
+    expect($bestOf->albums()->where('album_id', $album->id)->exists())->toBeFalse();
+});

@@ -45,6 +45,7 @@ class RemoveAlbumFromList extends Tool
         }
 
         $list->albums()->detach($album->id);
+        $list->recordManualRemoval($album->id);
 
         return Response::text("Warning: This action is permanent. \"{$album->title}\" has been removed from \"{$list->title}\".");
     }

@@ -100,7 +100,10 @@ class AlbumListAlbumController extends Controller
             ->update([
                 'album_list_id' => $destinationList->id,
                 'position' => $maxPosition + 1,
+                'auto_added' => false,
             ]);
+
+        $albumList->recordManualRemoval($album->id);
 
         return redirect()->route('lists.show', ['listSlug' => $albumList->slug]);
     }
@@ -189,6 +192,7 @@ class AlbumListAlbumController extends Controller
         abort_if($albumList->isReviewed(), 403);
 
         $albumList->albums()->detach($album->id);
+        $albumList->recordManualRemoval($album->id);
 
         return redirect()->route('lists.show', ['listSlug' => $albumList->slug]);
     }

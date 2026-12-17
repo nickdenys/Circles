@@ -31,6 +31,7 @@ class UpdateAlbumListRequest extends FormRequest
             'description' => ['nullable', 'string', 'max:1000'],
             'force_slug' => ['nullable', 'boolean'],
             'show_scores' => ['nullable', 'boolean'],
+            'auto_add_release_year' => ['nullable', 'integer', 'min:1900', 'max:2100'],
         ];
     }
 
@@ -43,6 +44,9 @@ class UpdateAlbumListRequest extends FormRequest
     {
         return [
             'title.required' => 'A title is required for your list.',
+            'auto_add_release_year.integer' => 'Enter a release year, like 2026.',
+            'auto_add_release_year.min' => 'Enter a release year, like 2026.',
+            'auto_add_release_year.max' => 'Enter a release year, like 2026.',
         ];
     }
 }
