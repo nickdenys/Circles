@@ -3,6 +3,7 @@
 namespace App\Mcp\Tools;
 
 use App\Mcp\Concerns\ResolvesAlbumList;
+use App\Models\AlbumReview;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
@@ -10,7 +11,7 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
-#[Description('Get all albums in a specific list.')]
+#[Description('Get all albums in a specific list, including the user\'s score (rating from 0.5 to 5, or null if unrated) and written review for each album, when it was added to the list, and its runtime in milliseconds.')]
 #[IsReadOnly]
 class GetListAlbums extends Tool
 {
@@ -32,6 +33,12 @@ class GetListAlbums extends Tool
             return Response::error('List not found.');
         }
 
+        $reviews = AlbumReview::query()
+            ->where('user_id', $user->id)
+            ->whereIn('album_id', $list->albums->pluck('id'))
+            ->get()
+            ->keyBy('album_id');
+
         $albums = $list->albums->map(fn ($album) => [
             'spotify_id' => $album->spotify_id,
             'title' => $album->title,
@@ -41,7 +48,11 @@ class GetListAlbums extends Tool
             'genres' => $album->genres,
             'album_type' => $album->album_type,
             'total_tracks' => $album->total_tracks,
+            'runtime_ms' => $album->runtime_ms,
             'note' => $album->pivot->note,
+            'rating' => $reviews->get($album->id)?->rating,
+            'review' => $reviews->get($album->id)?->review,
+            'added_at' => $album->pivot->created_at?->toIso8601String(),
         ]);
 
         return Response::json($albums);
