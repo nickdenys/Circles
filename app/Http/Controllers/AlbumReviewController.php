@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\AlbumListMode;
 use App\Http\Requests\StoreAlbumReviewRequest;
 use App\Models\Album;
 use App\Models\AlbumList;
@@ -16,19 +17,22 @@ use Illuminate\Support\Facades\DB;
 class AlbumReviewController extends Controller
 {
     /**
-     * Store a rating + review for the given album and route it into the user's Reviewed list.
+     * Store a rating + review for the given album. Reviewing from a listening
+     * list routes the album into the user's Reviewed list; from the Reviewed
+     * list or another list, such as a best-of list, it edits the review in place.
      */
     public function store(StoreAlbumReviewRequest $request, AlbumList $albumList, Album $album): JsonResponse
     {
         $user = $request->user();
+        $movesToReviewed = ! $albumList->isReviewed() && $albumList->mode === AlbumListMode::Listening;
 
-        $reviewedList = DB::transaction(function () use ($request, $user, $albumList, $album): AlbumList {
+        $reviewedList = DB::transaction(function () use ($request, $user, $albumList, $album, $movesToReviewed): AlbumList {
             $attributes = [
                 'rating' => $request->validated('rating'),
                 'review' => $request->validated('review'),
             ];
 
-            if (! $albumList->isReviewed()) {
+            if ($movesToReviewed) {
                 $sourcePivot = AlbumListAlbum::query()
                     ->where('album_list_id', $albumList->id)
                     ->where('album_id', $album->id)
@@ -61,7 +65,7 @@ class AlbumReviewController extends Controller
 
             $reviewedList = $user->reviewedList()->firstOrFail();
 
-            if (! $albumList->isReviewed()) {
+            if ($movesToReviewed) {
                 $albumList->albums()->detach($album->id);
 
                 if (! $reviewedList->albums()->where('album_id', $album->id)->exists()) {
@@ -81,6 +85,7 @@ class AlbumReviewController extends Controller
             'review' => $request->validated('review'),
             'reviewedListId' => $reviewedList->id,
             'reviewedListSlug' => $reviewedList->slug,
+            'movedToReviewed' => $movesToReviewed,
         ]);
     }
 

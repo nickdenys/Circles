@@ -10,9 +10,10 @@ class StoreAlbumReviewRequest extends FormRequest
     /**
      * Determine if the user is authorized to make this request.
      *
-     * Reviews may only be submitted from the user's own Reviewed list (an
-     * edit in place) or from a list in the listening mode. Default-mode
-     * lists, such as custom lists, cannot route an album into Reviewed.
+     * Reviews may be submitted from the user's own Reviewed list (an edit in
+     * place) or from a list in the listening mode. Default-mode lists, such as
+     * best-of lists, cannot route an album into Reviewed, but may edit an
+     * existing review of an album on the list in place.
      */
     public function authorize(): bool
     {
@@ -22,7 +23,14 @@ class StoreAlbumReviewRequest extends FormRequest
             return false;
         }
 
-        return $albumList->isReviewed() || $albumList->mode === AlbumListMode::Listening;
+        if ($albumList->isReviewed() || $albumList->mode === AlbumListMode::Listening) {
+            return true;
+        }
+
+        $album = $this->route('album');
+
+        return $albumList->albums()->where('album_id', $album->id)->exists()
+            && $this->user()->reviews()->where('album_id', $album->id)->exists();
     }
 
     /**

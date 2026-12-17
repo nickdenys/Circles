@@ -829,7 +829,7 @@ function AlbumRowMenu({
                         Rate / review
                     </button>
                 )}
-                {isReviewedList && (
+                {(isReviewedList || (!isListening && album.rating != null)) && (
                     <button
                         type="button"
                         className="edit-review-button"
@@ -1782,7 +1782,7 @@ export default function Show({ list, albums, sort, direction, release, currentYe
     }
 
     function handleReviewSubmitted(albumId: number, rating: number, review: string | null) {
-        if (isReviewedList) {
+        if (isReviewedList || list.mode !== 'listening') {
             setOrderedAlbums((prev) =>
                 prev.map((a) => (a.id === albumId ? { ...a, rating, review } : a)),
             );

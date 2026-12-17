@@ -111,7 +111,7 @@ export default function RatingDialog({
                 const reviewedListId = response.data?.reviewedListId;
                 const reviewedListSlug = response.data?.reviewedListSlug;
 
-                if (reviewedListId && reviewedListId !== listId) {
+                if (response.data?.movedToReviewed && reviewedListId) {
                     const movedAlbum = album;
                     toast.success(`Moved "${movedAlbum.title}" to Reviewed.`, {
                         action: {

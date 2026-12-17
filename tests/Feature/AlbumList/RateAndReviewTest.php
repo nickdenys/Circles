@@ -45,6 +45,41 @@ test('submitting a review from a default custom list is forbidden', function () 
     expect($list->fresh()->albums()->where('album_id', $album->id)->exists())->toBeTrue();
 });
 
+test('editing an existing review from a default custom list updates it in place without moving the album', function () {
+    $user = User::factory()->create();
+    $list = AlbumList::factory()->for($user)->create(['show_scores' => true]);
+    $album = Album::factory()->create();
+    $list->albums()->attach($album->id, ['position' => 3]);
+    $user->reviewedList->albums()->attach($album->id, ['position' => 1]);
+    AlbumReview::factory()->for($user)->for($album)->create(['rating' => 3.0, 'review' => 'Fine']);
+
+    $this->actingAs($user)
+        ->postJson(route('lists.albums.review.store', [$list, $album]), [
+            'rating' => 4.5,
+            'review' => 'Album of the year',
+        ])
+        ->assertSuccessful()
+        ->assertJsonPath('movedToReviewed', false);
+
+    $review = AlbumReview::where('user_id', $user->id)->where('album_id', $album->id)->sole();
+    expect($review->rating)->toEqual(4.5)
+        ->and($review->review)->toBe('Album of the year')
+        ->and($review->source_album_list_id)->toBeNull()
+        ->and($list->albums()->where('album_id', $album->id)->first()?->pivot->position)->toBe(3)
+        ->and($user->reviewedList->albums()->where('album_id', $album->id)->count())->toBe(1);
+});
+
+test('editing a review from a default custom list is forbidden when the album is not on that list', function () {
+    $user = User::factory()->create();
+    $list = AlbumList::factory()->for($user)->create();
+    $album = Album::factory()->create();
+    AlbumReview::factory()->for($user)->for($album)->create(['rating' => 3.0]);
+
+    $this->actingAs($user)
+        ->postJson(route('lists.albums.review.store', [$list, $album]), ['rating' => 4.5])
+        ->assertForbidden();
+});
+
 test('submitting a second review updates the same row and does not duplicate the Reviewed attachment', function () {
     $user = User::factory()->create();
     $list = $user->listenLaterList;
