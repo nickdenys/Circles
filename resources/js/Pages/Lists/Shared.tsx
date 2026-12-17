@@ -22,6 +22,7 @@ interface SharedList {
     description: string | null;
     type: ListType;
     showScores: boolean;
+    imageUrl: string | null;
     albumsCount: number;
     totalTracks: number;
     totalRuntimeMs: number;
@@ -445,6 +446,7 @@ export default function Shared({ list, albums }: SharedProps) {
 
                     <CoverMosaic
                         covers={albums.data.slice(0, 4).map((album) => album.coverUrl)}
+                        image={list.imageUrl}
                         size={isMobile ? 132 : 208}
                         gap={3}
                         radius={14}

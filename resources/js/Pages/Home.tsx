@@ -30,6 +30,7 @@ interface HomeList {
     title: string;
     type: 'system' | 'reviewed' | 'custom';
     albumsCount: number;
+    imageUrl: string | null;
     previewCovers: (string | null)[];
     url: string;
 }
@@ -169,6 +170,7 @@ function ListCard({ list, delay }: { list: HomeList; delay: number }) {
             >
                 <CoverStack
                     covers={list.previewCovers}
+                    image={list.imageUrl}
                     size={isMobile ? 44 : 52}
                     overlap={isMobile ? 0.42 : 0.34}
                     radius={8}

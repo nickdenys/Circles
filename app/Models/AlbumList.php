@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class AlbumList extends Model
@@ -22,6 +24,20 @@ class AlbumList extends Model
     public const LISTEN_LATER_SLUG = 'listen-later';
 
     public const REVIEWED_SLUG = 'reviewed';
+
+    public const IMAGE_DISK = 'public';
+
+    /**
+     * Remove the uploaded cover image along with the list.
+     */
+    protected static function booted(): void
+    {
+        static::deleted(function (AlbumList $albumList): void {
+            if ($albumList->image_path) {
+                Storage::disk(self::IMAGE_DISK)->delete($albumList->image_path);
+            }
+        });
+    }
 
     /**
      * The attributes that are mass assignable.
@@ -138,6 +154,33 @@ class AlbumList extends Model
     {
         return $this->share_hash
             ? route('lists.shared', ['shareHash' => $this->share_hash])
+            : null;
+    }
+
+    /**
+     * Swap the uploaded cover image, or clear it with null so the list shows
+     * its album covers again. The previous file is removed from the disk.
+     */
+    public function replaceImage(?UploadedFile $image): void
+    {
+        $previous = $this->image_path;
+
+        $this->forceFill([
+            'image_path' => $image?->store('list-images', self::IMAGE_DISK),
+        ])->save();
+
+        if ($previous) {
+            Storage::disk(self::IMAGE_DISK)->delete($previous);
+        }
+    }
+
+    /**
+     * Public URL of the uploaded cover image, or null when the list uses its album covers.
+     */
+    public function imageUrl(): ?string
+    {
+        return $this->image_path
+            ? Storage::disk(self::IMAGE_DISK)->url($this->image_path)
             : null;
     }
 

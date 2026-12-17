@@ -32,6 +32,7 @@ interface AlbumListItem {
     description?: string | null;
     type: ListType;
     albumsCount: number;
+    imageUrl: string | null;
     previewCovers: (string | null)[];
     averageRating?: number | null;
     updatedLabel?: string | null;
@@ -113,7 +114,7 @@ function GridCard({ list }: { list: AlbumListItem }) {
                     'transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), border-color var(--dur-fast)',
             }}
         >
-            <CoverSpine covers={list.previewCovers} />
+            <CoverSpine covers={list.previewCovers} image={list.imageUrl} />
 
             <div
                 style={{
@@ -303,7 +304,7 @@ function ListRow({ list, index }: { list: AlbumListItem; index: number }) {
             </div>
 
             <div style={{ minWidth: 0 }}>
-                <CoverRow covers={list.previewCovers} count={4} size={52} gap={6} radius={10} />
+                <CoverRow covers={list.previewCovers} image={list.imageUrl} count={4} size={52} gap={6} radius={10} />
             </div>
 
             <div

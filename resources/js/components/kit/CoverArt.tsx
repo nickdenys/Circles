@@ -52,6 +52,8 @@ export function MiniCover({ src, alt = '', size, radius = 6, style }: MiniCoverP
 
 interface CoverMosaicProps {
     covers: (string | null | undefined)[];
+    /** The list's own uploaded image; replaces the four covers when set. */
+    image?: string | null;
     size?: number;
     gap?: number;
     radius?: number;
@@ -62,6 +64,7 @@ interface CoverMosaicProps {
 
 export function CoverMosaic({
     covers,
+    image,
     size = 208,
     gap = 3,
     radius = 14,
@@ -85,7 +88,7 @@ export function CoverMosaic({
         <div
             style={{
                 display: 'grid',
-                gridTemplateColumns: '1fr 1fr',
+                gridTemplateColumns: image ? '1fr' : '1fr 1fr',
                 gap,
                 width: size,
                 height: size,
@@ -98,17 +101,22 @@ export function CoverMosaic({
                 ...style,
             }}
         >
-            {four.map((src, i) => (
-                <div key={i} style={{ overflow: 'hidden', borderRadius: cornerRadii[i] }}>
-                    <MiniCover src={src ?? undefined} size="100%" radius={0} style={{ width: '100%', height: '100%' }} />
-                </div>
-            ))}
+            {image ? (
+                <MiniCover src={image} size="100%" radius={outer} style={{ width: '100%', height: '100%' }} />
+            ) : (
+                four.map((src, i) => (
+                    <div key={i} style={{ overflow: 'hidden', borderRadius: cornerRadii[i] }}>
+                        <MiniCover src={src ?? undefined} size="100%" radius={0} style={{ width: '100%', height: '100%' }} />
+                    </div>
+                ))
+            )}
         </div>
     );
 }
 
 interface CoverStackProps {
     covers: (string | null | undefined)[];
+    image?: string | null;
     size?: number;
     overlap?: number;
     radius?: number;
@@ -117,8 +125,8 @@ interface CoverStackProps {
 /**
  * Overlapping row of square covers used for compact list-card previews.
  */
-export function CoverStack({ covers, size = 56, overlap = 0.42, radius = 7 }: CoverStackProps) {
-    const trimmed = covers.slice(0, 4);
+export function CoverStack({ covers, image, size = 56, overlap = 0.42, radius = 7 }: CoverStackProps) {
+    const trimmed = image ? [image] : covers.slice(0, 4);
     const step = size * (1 - overlap);
     const width = trimmed.length === 0 ? size : step * (trimmed.length - 1) + size;
     return (
@@ -144,6 +152,7 @@ export function CoverStack({ covers, size = 56, overlap = 0.42, radius = 7 }: Co
 
 interface CoverRowProps {
     covers: (string | null | undefined)[];
+    image?: string | null;
     count?: number;
     size?: number;
     gap?: number;
@@ -153,8 +162,18 @@ interface CoverRowProps {
 /**
  * Horizontal row of non-overlapping square covers. Used in the list-mode "contents" cell.
  */
-export function CoverRow({ covers, count = 4, size = 52, gap = 6, radius = 10 }: CoverRowProps) {
+export function CoverRow({ covers, image, count = 4, size = 52, gap = 6, radius = 10 }: CoverRowProps) {
     const slots = Array.from({ length: count }, (_, i) => covers[i] ?? null);
+    if (image) {
+        return (
+            <MiniCover
+                src={image}
+                size={size}
+                radius={radius}
+                style={{ width: count * size + (count - 1) * gap, border: '1px solid var(--line)' }}
+            />
+        );
+    }
     return (
         <div style={{ display: 'flex', gap, flex: 'none' }}>
             {slots.map((src, i) => (
@@ -172,12 +191,20 @@ export function CoverRow({ covers, count = 4, size = 52, gap = 6, radius = 10 }:
 
 interface CoverSpineProps {
     covers: (string | null | undefined)[];
+    image?: string | null;
 }
 
 /**
  * Row of four flush square covers (no rounding) used on the lists overview cards.
  */
-export function CoverSpine({ covers }: CoverSpineProps) {
+export function CoverSpine({ covers, image }: CoverSpineProps) {
+    if (image) {
+        return (
+            <div style={{ aspectRatio: '4/1', overflow: 'hidden', background: 'var(--surface-2)' }}>
+                <MiniCover src={image} size="100%" radius={0} style={{ width: '100%', height: '100%' }} />
+            </div>
+        );
+    }
     const four = [...covers].slice(0, 4);
     while (four.length < 4) {
         four.push(four[four.length - 1] ?? null);

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AlbumListAlbumController;
 use App\Http\Controllers\AlbumListController;
+use App\Http\Controllers\AlbumListImageController;
 use App\Http\Controllers\AlbumListMembershipController;
 use App\Http\Controllers\AlbumListShareController;
 use App\Http\Controllers\AlbumReviewController;
@@ -54,6 +55,8 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/lists/{albumList:id}/refresh', [AlbumListController::class, 'refresh'])->name('lists.refresh');
     Route::post('/lists/{albumList:id}/share', [AlbumListShareController::class, 'store'])->name('lists.share.store');
     Route::delete('/lists/{albumList:id}/share', [AlbumListShareController::class, 'destroy'])->name('lists.share.destroy');
+    Route::post('/lists/{albumList:id}/image', [AlbumListImageController::class, 'store'])->name('lists.image.store');
+    Route::delete('/lists/{albumList:id}/image', [AlbumListImageController::class, 'destroy'])->name('lists.image.destroy');
     Route::patch('/lists/{albumList:id}/sort', [AlbumListController::class, 'updateSort'])->name('lists.sort.update');
     Route::put('/lists/{albumList:id}', [AlbumListController::class, 'update'])->name('lists.update');
     Route::delete('/lists/{albumList:id}', [AlbumListController::class, 'destroy'])->name('lists.destroy');

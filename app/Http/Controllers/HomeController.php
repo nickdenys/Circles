@@ -43,6 +43,7 @@ class HomeController extends Controller
                 'slug' => $list->slug,
                 'type' => $list->type,
                 'albumsCount' => $list->albums_count ?? 0,
+                'imageUrl' => $list->imageUrl(),
                 'previewCovers' => $list->previewAlbums->pluck('cover_url')->values()->all(),
                 'url' => route('lists.show', ['listSlug' => $list->slug]),
             ])->values(),

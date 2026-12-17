@@ -41,6 +41,7 @@ class SharedAlbumListController extends Controller
                 'description' => $albumList->description,
                 'type' => $albumList->type,
                 'showScores' => $albumList->showsScores(),
+                'imageUrl' => $albumList->imageUrl(),
                 ...$this->listTotals($albumList),
             ],
             'albums' => Inertia::scroll(function () use ($albumList, $sort, $direction) {
@@ -72,12 +73,12 @@ class SharedAlbumListController extends Controller
     }
 
     /**
-     * The newest cover in the list, used as the preview image when the link is
-     * pasted somewhere that unfurls it.
+     * The list's own image, or else its newest album cover, used as the preview
+     * image when the link is pasted somewhere that unfurls it.
      */
     private function previewCoverUrl(AlbumList $albumList): ?string
     {
-        return $albumList->previewAlbums()
+        return $albumList->imageUrl() ?? $albumList->previewAlbums()
             ->whereNotNull('cover_url')
             ->value('cover_url');
     }
