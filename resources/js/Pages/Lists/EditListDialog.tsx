@@ -1,12 +1,15 @@
 import { router } from '@inertiajs/react';
 import axios, { AxiosError } from 'axios';
-import { Check, Loader2 } from 'lucide-react';
-import { FormEvent, ReactNode, useEffect, useState } from 'react';
+import { Check, Loader2, Pencil, Trash2 } from 'lucide-react';
+import { FormEvent, ReactNode, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/kit/Button';
 import { CardModal } from '@/components/kit/CardModal';
+import { CoverMosaic } from '@/components/kit/CoverArt';
 import { Label } from '@/components/kit/Label';
+import { useIsMobile } from '@/hooks/use-is-mobile';
+import CropListImageDialog from './CropListImageDialog';
 import ConfirmSlugOverrideDialog, { type SlugHistoryConflict } from './ConfirmSlugOverrideDialog';
 import { DialogField } from './DialogField';
 
@@ -14,6 +17,8 @@ interface EditListDialogProps {
     listId: number;
     title: string;
     description: string | null;
+    imageUrl: string | null;
+    covers: (string | null)[];
     showScores: boolean;
     autoAddReleaseYear: number | null;
     currentYear: number;
@@ -58,6 +63,67 @@ function Switch({ id, checked, onChange }: { id: string; checked: boolean; onCha
                     transition: 'left var(--dur-fast) var(--ease-out)',
                 }}
             />
+        </button>
+    );
+}
+
+/**
+ * The list's cover as a button, Spotify style: shows the photo, or the album
+ * covers when there is none, and reveals "Choose photo" on hover or focus.
+ */
+function ImageTile({
+    image,
+    covers,
+    onClick,
+}: {
+    image: string | null;
+    covers: (string | null)[];
+    onClick: () => void;
+}) {
+    const [active, setActive] = useState(false);
+    return (
+        <button
+            type="button"
+            id="edit-image-button"
+            aria-label={image ? 'Change photo' : 'Choose photo'}
+            onClick={onClick}
+            onMouseEnter={() => setActive(true)}
+            onMouseLeave={() => setActive(false)}
+            onFocus={() => setActive(true)}
+            onBlur={() => setActive(false)}
+            style={{
+                position: 'relative',
+                padding: 0,
+                border: 'none',
+                background: 'none',
+                borderRadius: 14,
+                cursor: 'pointer',
+                flex: 'none',
+            }}
+        >
+            <CoverMosaic covers={covers} image={image} size={180} gap={3} radius={14} inner={4} />
+            <span
+                aria-hidden="true"
+                style={{
+                    position: 'absolute',
+                    inset: 0,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 8,
+                    borderRadius: 14,
+                    background: 'rgba(20, 16, 12, 0.6)',
+                    color: '#fff',
+                    fontSize: 14,
+                    fontWeight: 600,
+                    opacity: active ? 1 : 0,
+                    transition: 'opacity var(--dur-fast) var(--ease-out)',
+                }}
+            >
+                <Pencil size={28} strokeWidth={2} />
+                Choose photo
+            </span>
         </button>
     );
 }
@@ -111,12 +177,15 @@ export default function EditListDialog({
     listId,
     title: initialTitle,
     description: initialDescription,
+    imageUrl: initialImageUrl,
+    covers,
     showScores: initialShowScores,
     autoAddReleaseYear: initialAutoAddReleaseYear,
     currentYear,
     open,
     onOpenChange,
 }: EditListDialogProps) {
+    const isMobile = useIsMobile();
     const [title, setTitle] = useState(initialTitle);
     const [description, setDescription] = useState(initialDescription ?? '');
     const [showScores, setShowScores] = useState(initialShowScores);
@@ -130,6 +199,22 @@ export default function EditListDialog({
     const [processing, setProcessing] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [conflict, setConflict] = useState<SlugHistoryConflict | null>(null);
+    const [newImage, setNewImage] = useState<File | null>(null);
+    const [newImagePreview, setNewImagePreview] = useState<string | null>(null);
+    const [imageRemoved, setImageRemoved] = useState(false);
+    const [imageToCrop, setImageToCrop] = useState<File | null>(null);
+    const imageInputRef = useRef<HTMLInputElement>(null);
+    const shownImage = newImagePreview ?? (imageRemoved ? null : initialImageUrl);
+
+    useEffect(() => {
+        if (!newImage) {
+            setNewImagePreview(null);
+            return;
+        }
+        const url = URL.createObjectURL(newImage);
+        setNewImagePreview(url);
+        return () => URL.revokeObjectURL(url);
+    }, [newImage]);
 
     useEffect(() => {
         if (open) {
@@ -138,6 +223,9 @@ export default function EditListDialog({
             setShowScores(initialShowScores);
             setAutoAdd(initialAutoAddReleaseYear !== null);
             setAutoAddYear(String(initialAutoAddReleaseYear ?? currentYear));
+            setNewImage(null);
+            setImageRemoved(false);
+            setImageToCrop(null);
             setErrors({});
             setConflict(null);
         }
@@ -155,6 +243,7 @@ export default function EditListDialog({
                 auto_add_release_year: autoAdd ? Number(autoAddYear) : null,
                 force_slug: force,
             })
+            .then(saveImage)
             .then(() => {
                 toast.success('List updated.');
                 onOpenChange(false);
@@ -184,6 +273,38 @@ export default function EditListDialog({
             .finally(() => setProcessing(false));
     }
 
+    /**
+     * Uploads the newly cropped image, or removes the current one, once the
+     * rest of the list has saved. Leaves the image alone when it was not touched.
+     */
+    function saveImage(): Promise<unknown> {
+        if (newImage) {
+            const form = new FormData();
+            form.append('image', newImage);
+            return axios.post(`/lists/${listId}/image`, form);
+        }
+        if (imageRemoved && initialImageUrl) {
+            return axios.delete(`/lists/${listId}/image`);
+        }
+        return Promise.resolve();
+    }
+
+    function handleImageChosen(file: File | undefined) {
+        if (imageInputRef.current) imageInputRef.current.value = '';
+        if (file) setImageToCrop(file);
+    }
+
+    function handleImageCropped(image: File) {
+        setImageToCrop(null);
+        setNewImage(image);
+        setImageRemoved(false);
+    }
+
+    function handleImageRemove() {
+        setNewImage(null);
+        setImageRemoved(true);
+    }
+
     function handleSubmit(e: FormEvent) {
         e.preventDefault();
         submit(false);
@@ -203,9 +324,9 @@ export default function EditListDialog({
                 <CardModal
                     label="EDIT LIST"
                     ariaLabel="Edit list"
-                    width={520}
+                    width={600}
                     onClose={() => {
-                        if (conflict) {
+                        if (conflict || imageToCrop) {
                             return;
                         }
                         handleOpenChange(false);
@@ -238,23 +359,83 @@ export default function EditListDialog({
                         onSubmit={handleSubmit}
                         style={{ display: 'flex', flexDirection: 'column', gap: 20 }}
                     >
-                        <DialogField
-                            id="edit-title"
-                            label="Title"
-                            value={title}
-                            onChange={setTitle}
-                            error={errors.title}
-                            autoFocus
-                        />
-                        <DialogField
-                            id="edit-description"
-                            label="Description"
-                            value={description}
-                            onChange={setDescription}
-                            error={errors.description}
-                            optional
-                            multiline
-                        />
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20, alignItems: 'flex-start' }}>
+                            <div
+                                style={{
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    alignItems: 'center',
+                                    gap: 6,
+                                    flex: isMobile ? '1 1 100%' : 'none',
+                                }}
+                            >
+                                <ImageTile
+                                    image={shownImage}
+                                    covers={covers}
+                                    onClick={() => imageInputRef.current?.click()}
+                                />
+                                <input
+                                    ref={imageInputRef}
+                                    type="file"
+                                    accept="image/jpeg,image/png,image/webp,image/gif"
+                                    hidden
+                                    id="edit-image-input"
+                                    onChange={(event) => handleImageChosen(event.target.files?.[0])}
+                                />
+                                {shownImage && (
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        type="button"
+                                        icon={Trash2}
+                                        onClick={handleImageRemove}
+                                        id="edit-image-remove"
+                                    >
+                                        Remove photo
+                                    </Button>
+                                )}
+                                {errors.image && (
+                                    <p
+                                        style={{
+                                            margin: 0,
+                                            maxWidth: 180,
+                                            fontSize: 12.5,
+                                            textAlign: 'center',
+                                            color: 'var(--critical)',
+                                        }}
+                                    >
+                                        {errors.image}
+                                    </p>
+                                )}
+                            </div>
+                            <div
+                                style={{
+                                    flex: 1,
+                                    minWidth: 220,
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    gap: 20,
+                                }}
+                            >
+                                <DialogField
+                                    id="edit-title"
+                                    label="Title"
+                                    value={title}
+                                    onChange={setTitle}
+                                    error={errors.title}
+                                    autoFocus
+                                />
+                                <DialogField
+                                    id="edit-description"
+                                    label="Description"
+                                    value={description}
+                                    onChange={setDescription}
+                                    error={errors.description}
+                                    optional
+                                    multiline
+                                />
+                            </div>
+                        </div>
                         <div style={{ borderTop: '1px solid var(--line)', paddingTop: 18 }}>
                             <Label style={{ display: 'block', marginBottom: 4 }}>List options</Label>
                             <OptionRow
@@ -315,6 +496,14 @@ export default function EditListDialog({
                         </div>
                     </form>
                 </CardModal>
+            )}
+
+            {imageToCrop && (
+                <CropListImageDialog
+                    file={imageToCrop}
+                    onCancel={() => setImageToCrop(null)}
+                    onConfirm={handleImageCropped}
+                />
             )}
 
             <ConfirmSlugOverrideDialog

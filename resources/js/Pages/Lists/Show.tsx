@@ -30,7 +30,6 @@ import {
     Clock,
     ExternalLink,
     GripVertical,
-    ImagePlus,
     LayoutGrid,
     List as ListIcon,
     ListMusic,
@@ -47,7 +46,6 @@ import {
     Trash2,
 } from 'lucide-react';
 import { CSSProperties, useEffect, useRef, useState } from 'react';
-import { toast } from 'sonner';
 import { Button } from '@/components/kit/Button';
 import { Chip } from '@/components/kit/Chip';
 import { CoverMosaic, MiniCover } from '@/components/kit/CoverArt';
@@ -61,7 +59,6 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useIsMobile } from '@/hooks/use-is-mobile';
 import AddAlbumDialog, { type AddedAlbum } from './AddAlbumDialog';
-import CropListImageDialog from './CropListImageDialog';
 import DeleteListDialog from './DeleteListDialog';
 import EditListDialog from './EditListDialog';
 import MoveAlbumDialog, { MoveTarget } from './MoveAlbumDialog';
@@ -1416,9 +1413,6 @@ export default function Show({ list, albums, sort, direction, release, currentYe
     const isReviewedList = list.type === 'reviewed';
     const isMobile = useIsMobile();
     const [refreshing, setRefreshing] = useState(false);
-    const [imageBusy, setImageBusy] = useState(false);
-    const [imageToCrop, setImageToCrop] = useState<File | null>(null);
-    const imageInputRef = useRef<HTMLInputElement>(null);
 
     const [viewMode, setViewMode] = useState<ViewMode>(() => {
         if (typeof window === 'undefined') return 'table';
@@ -1524,37 +1518,6 @@ export default function Show({ list, albums, sort, direction, release, currentYe
             });
 
             return reordered;
-        });
-    }
-
-    function handleImageChosen(file: File | undefined) {
-        if (imageInputRef.current) imageInputRef.current.value = '';
-        if (file) setImageToCrop(file);
-    }
-
-    function uploadImage(image: File) {
-        setImageToCrop(null);
-        router.post(
-            `/lists/${list.id}/image`,
-            { image },
-            {
-                forceFormData: true,
-                preserveScroll: true,
-                onStart: () => setImageBusy(true),
-                onFinish: () => setImageBusy(false),
-                onSuccess: () => toast.success('List image updated.'),
-                onError: (errors) => toast.error(errors.image ?? 'Could not upload this image.'),
-            },
-        );
-    }
-
-    function handleImageRemove() {
-        router.delete(`/lists/${list.id}/image`, {
-            preserveScroll: true,
-            onStart: () => setImageBusy(true),
-            onFinish: () => setImageBusy(false),
-            onSuccess: () => toast.success('List image removed.'),
-            onError: () => toast.error('Could not remove this image.'),
         });
     }
 
@@ -1972,39 +1935,6 @@ export default function Show({ list, albums, sort, direction, release, currentYe
                             inner={4}
                             hard
                         />
-                        <input
-                            ref={imageInputRef}
-                            type="file"
-                            accept="image/jpeg,image/png,image/webp,image/gif"
-                            hidden
-                            id="list-image-input"
-                            onChange={(e) => handleImageChosen(e.target.files?.[0])}
-                        />
-                        <div style={{ display: 'flex', gap: 6, marginTop: -16 }}>
-                            <Button
-                                variant="ghost"
-                                size="sm"
-                                icon={imageBusy ? undefined : ImagePlus}
-                                onClick={() => imageInputRef.current?.click()}
-                                disabled={imageBusy}
-                                id="list-image-upload-button"
-                            >
-                                {imageBusy && <Loader2 size={15} strokeWidth={2} className="animate-spin" />}
-                                {list.imageUrl ? 'Change image' : 'Upload image'}
-                            </Button>
-                            {list.imageUrl && (
-                                <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    icon={Trash2}
-                                    onClick={handleImageRemove}
-                                    disabled={imageBusy}
-                                    id="list-image-remove-button"
-                                >
-                                    Remove
-                                </Button>
-                            )}
-                        </div>
                     </div>
                 </div>
 
@@ -2373,18 +2303,12 @@ export default function Show({ list, albums, sort, direction, release, currentYe
                 onOpenChange={setShareDialogOpen}
             />
 
-            {imageToCrop && (
-                <CropListImageDialog
-                    file={imageToCrop}
-                    onCancel={() => setImageToCrop(null)}
-                    onConfirm={uploadImage}
-                />
-            )}
-
             <EditListDialog
                 listId={list.id}
                 title={list.title}
                 description={list.description}
+                imageUrl={list.imageUrl}
+                covers={orderedAlbums.slice(0, 4).map((a) => a.coverUrl)}
                 showScores={list.showScores}
                 autoAddReleaseYear={list.autoAddReleaseYear}
                 currentYear={currentYear}

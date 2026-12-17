@@ -163,3 +163,14 @@ test('delete button is only available for custom lists', function () {
         ->toContain("list.type === 'custom'")
         ->toContain('id="delete-list-button"');
 });
+
+test('the list image is only changed from the edit list dialog', function () {
+    $dialog = file_get_contents(resource_path('js/Pages/Lists/EditListDialog.tsx'));
+    $page = file_get_contents(resource_path('js/Pages/Lists/Show.tsx'));
+
+    expect($dialog)->toContain('<CropListImageDialog')
+        ->toContain('.post(`/lists/${listId}/image`')
+        ->toContain('.delete(`/lists/${listId}/image`');
+    expect($page)->not->toContain('CropListImageDialog')
+        ->not->toContain('/image`');
+});
