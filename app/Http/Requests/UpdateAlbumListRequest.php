@@ -30,6 +30,7 @@ class UpdateAlbumListRequest extends FormRequest
             'title' => ['required', 'string', 'max:255', Container::getInstance()->make(ValidAlbumListTitleSlug::class)],
             'description' => ['nullable', 'string', 'max:1000'],
             'force_slug' => ['nullable', 'boolean'],
+            'show_scores' => ['nullable', 'boolean'],
         ];
     }
 

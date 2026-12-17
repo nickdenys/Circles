@@ -76,6 +76,7 @@ interface AlbumListDetail {
     description: string | null;
     type: ListType;
     mode: ListMode;
+    showScores: boolean;
     albumsCount: number;
     totalTracks: number;
     totalRuntimeMs: number;
@@ -241,7 +242,7 @@ const SORT_OPTIONS = [
     { value: 'artist', label: 'Artist' },
 ] as const;
 
-/** Sorting by score only makes sense on the Reviewed list, the only list that carries ratings. */
+/** Sorting by score only makes sense on lists that show scores. */
 const SCORE_SORT_OPTION = { value: 'score', label: 'Score' } as const;
 
 const DEFAULT_SORT_DIRECTION: Record<string, 'asc' | 'desc'> = {
@@ -319,17 +320,17 @@ function SortControl({
     listId,
     sort,
     direction,
-    isReviewedList,
+    showScores,
     release,
 }: {
     listId: number;
     sort: string;
     direction: 'asc' | 'desc';
-    isReviewedList: boolean;
+    showScores: boolean;
     release: ReleaseFilterValue;
 }) {
     const [open, setOpen] = useState(false);
-    const options: readonly { value: string; label: string }[] = isReviewedList
+    const options: readonly { value: string; label: string }[] = showScores
         ? [SORT_OPTIONS[0], SCORE_SORT_OPTION, ...SORT_OPTIONS.slice(1)]
         : SORT_OPTIONS;
     const activeLabel = options.find((option) => option.value === sort)?.label ?? 'Manual';
@@ -484,18 +485,17 @@ function AlbumCover({ album, size, radius = 10 }: { album: AlbumItem; size?: num
 function GridAlbumCard({
     album,
     index,
-    listType,
+    showScores,
     onPlay,
     highlight,
 }: {
     album: AlbumItem;
     index: number;
-    listType: ListType;
+    showScores: boolean;
     onPlay: () => void;
     highlight?: AlbumHighlight;
 }) {
     const [hover, setHover] = useState(false);
-    const isReviewedList = listType === 'reviewed';
     const releaseYear = album.releaseDate ? album.releaseDate.slice(0, 4) : '';
 
     return (
@@ -550,7 +550,7 @@ function GridAlbumCard({
                     {String(index + 1).padStart(2, '0')}
                 </span>
 
-                {isReviewedList && album.rating != null ? (
+                {showScores && album.rating != null ? (
                     <span
                         style={{
                             position: 'absolute',
@@ -666,14 +666,14 @@ function GridAlbumCard({
 function GridAlbumItem({
     album,
     index,
-    listType,
+    showScores,
     onPlay,
     draggable,
     highlight,
 }: {
     album: AlbumItem;
     index: number;
-    listType: ListType;
+    showScores: boolean;
     onPlay: () => void;
     draggable: boolean;
     highlight?: AlbumHighlight;
@@ -697,7 +697,7 @@ function GridAlbumItem({
             <GridAlbumCard
                 album={album}
                 index={index}
-                listType={listType}
+                showScores={showScores}
                 onPlay={onPlay}
                 highlight={highlight}
             />
@@ -1445,7 +1445,7 @@ export default function Show({ list, albums, sort, direction, release, currentYe
     const [albumToNote, setAlbumToNote] = useState<NoteDialogAlbum | null>(null);
     const [noteDialogOpen, setNoteDialogOpen] = useState(false);
 
-    const metric: 'runtime' | 'rating' = isReviewedList ? 'rating' : 'runtime';
+    const metric: 'runtime' | 'rating' = list.showScores ? 'rating' : 'runtime';
 
     const syncRef = useRef({ count: albums.data.length, firstId: albums.data[0]?.id });
     const removedByReviewRef = useRef<Map<number, { album: AlbumItem; index: number }>>(new Map());
@@ -1989,7 +1989,7 @@ export default function Show({ list, albums, sort, direction, release, currentYe
                                     listId={list.id}
                                     sort={sort}
                                     direction={direction}
-                                    isReviewedList={isReviewedList}
+                                    showScores={list.showScores}
                                     release={release}
                                 />
                             </>
@@ -2136,7 +2136,7 @@ export default function Show({ list, albums, sort, direction, release, currentYe
                                         key={album.id}
                                         album={album}
                                         index={index}
-                                        listType={list.type}
+                                        showScores={list.showScores}
                                         onPlay={() => {}}
                                         draggable={isManual && !isReviewedList}
                                         highlight={highlightedAlbums.get(album.id)}
@@ -2156,7 +2156,7 @@ export default function Show({ list, albums, sort, direction, release, currentYe
                                     <GridAlbumCard
                                         album={activeAlbum}
                                         index={0}
-                                        listType={list.type}
+                                        showScores={list.showScores}
                                         onPlay={() => {}}
                                     />
                                 </div>
@@ -2304,6 +2304,7 @@ export default function Show({ list, albums, sort, direction, release, currentYe
                 listId={list.id}
                 title={list.title}
                 description={list.description}
+                showScores={list.showScores}
                 open={editDialogOpen}
                 onOpenChange={setEditDialogOpen}
             />

@@ -21,6 +21,7 @@ interface SharedList {
     title: string;
     description: string | null;
     type: ListType;
+    showScores: boolean;
     albumsCount: number;
     totalTracks: number;
     totalRuntimeMs: number;
@@ -347,7 +348,7 @@ function SharedAlbumRow({
 
 export default function Shared({ list, albums }: SharedProps) {
     const isMobile = useIsMobile();
-    const metric: 'runtime' | 'rating' = list.type === 'reviewed' ? 'rating' : 'runtime';
+    const metric: 'runtime' | 'rating' = list.showScores ? 'rating' : 'runtime';
     const runtimeStat = formatRuntimeStat(list.totalRuntimeMs);
     const hasAlbums = albums.data.length > 0;
     const TypeIcon = list.type === 'reviewed' ? CheckCircle : list.type === 'system' ? Clock : null;

@@ -113,6 +113,29 @@ test('a shared Reviewed list shows the owner scores', function () {
         ->assertInertia(fn (AssertableInertia $page) => $page->where('albums.data.0.rating', 4.5));
 });
 
+test('a shared custom list shows the owner scores only when it shows scores', function (bool $showScores, ?float $expected) {
+    $user = User::factory()->create();
+    $list = AlbumList::factory()->create(['user_id' => $user->id, 'show_scores' => $showScores]);
+    $album = Album::factory()->create();
+    $list->albums()->attach($album->id, ['position' => 1]);
+    AlbumReview::factory()->create([
+        'user_id' => $user->id,
+        'album_id' => $album->id,
+        'rating' => 3.5,
+    ]);
+
+    $list->share();
+
+    $this->get($list->shareUrl())
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('list.showScores', $showScores)
+            ->where('albums.data.0.rating', $expected)
+        );
+})->with([
+    'scores on' => [true, 3.5],
+    'scores off' => [false, null],
+]);
+
 test('an unshared list is a 404 on its share url', function () {
     $user = User::factory()->create();
     $list = AlbumList::factory()->create(['user_id' => $user->id]);

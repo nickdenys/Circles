@@ -40,6 +40,7 @@ class SharedAlbumListController extends Controller
                 'title' => $albumList->title,
                 'description' => $albumList->description,
                 'type' => $albumList->type,
+                'showScores' => $albumList->showsScores(),
                 ...$this->listTotals($albumList),
             ],
             'albums' => Inertia::scroll(function () use ($albumList, $sort, $direction) {
@@ -56,9 +57,7 @@ class SharedAlbumListController extends Controller
                     'releaseDate' => $album->release_date,
                     'spotifyUri' => $album->spotify_uri,
                     'note' => $album->pivot->note,
-                    'rating' => $albumList->isReviewed()
-                        ? $reviews->get($album->id)?->rating
-                        : null,
+                    'rating' => $reviews->get($album->id)?->rating,
                 ]);
             }),
         ])->withViewData([
@@ -84,15 +83,14 @@ class SharedAlbumListController extends Controller
     }
 
     /**
-     * The owner's reviews keyed by album id, but only for the Reviewed list,
-     * which is the only list that shows scores.
+     * The owner's reviews keyed by album id, but only when the list shows scores.
      *
      * @param  Collection<int, int>  $albumIds
      * @return EloquentCollection<int, AlbumReview>
      */
     private function reviewsFor(AlbumList $albumList, Collection $albumIds): EloquentCollection
     {
-        if (! $albumList->isReviewed() || $albumIds->isEmpty()) {
+        if (! $albumList->showsScores() || $albumIds->isEmpty()) {
             return new EloquentCollection;
         }
 

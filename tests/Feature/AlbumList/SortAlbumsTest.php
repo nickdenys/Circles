@@ -351,6 +351,30 @@ test('the score sort is rejected on lists other than reviewed', function () {
     expect($list->fresh()->sort)->toBe('manual');
 });
 
+test('a custom list that shows scores can be sorted by score', function () {
+    $user = User::factory()->create();
+    $list = AlbumList::factory()->create(['user_id' => $user->id, 'show_scores' => true]);
+
+    foreach ([['Middling', 3.0], ['Great', 4.5], ['Poor', 1.5]] as $position => [$title, $rating]) {
+        $album = Album::factory()->create(['title' => $title]);
+        $list->albums()->attach($album->id, ['position' => $position + 1]);
+        AlbumReview::factory()->create(['user_id' => $user->id, 'album_id' => $album->id, 'rating' => $rating]);
+    }
+
+    $this->actingAs($user)
+        ->patch(route('lists.sort.update', $list), ['sort' => 'score', 'direction' => 'desc'])
+        ->assertSessionHasNoErrors();
+
+    $this->actingAs($user)
+        ->get(route('lists.show', $list))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('sort', 'score')
+            ->where('albums.data.0.title', 'Great')
+            ->where('albums.data.1.title', 'Middling')
+            ->where('albums.data.2.title', 'Poor')
+        );
+});
+
 test('a stored score sort on a non reviewed list falls back to the manual order', function () {
     $user = User::factory()->create();
     $list = AlbumList::factory()->create(['user_id' => $user->id, 'sort' => 'score', 'direction' => 'asc']);
