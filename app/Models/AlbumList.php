@@ -38,6 +38,7 @@ class AlbumList extends Model
         'sort',
         'direction',
         'show_scores',
+        'auto_add_release_year',
         'share_hash',
         'shared_at',
     ];
@@ -52,6 +53,7 @@ class AlbumList extends Model
         return [
             'mode' => AlbumListMode::class,
             'show_scores' => 'boolean',
+            'auto_add_release_year' => 'integer',
             'shared_at' => 'datetime',
         ];
     }
@@ -146,9 +148,28 @@ class AlbumList extends Model
     {
         return $this->belongsToMany(Album::class)
             ->using(AlbumListAlbum::class)
-            ->withPivot('id', 'position', 'note')
+            ->withPivot('id', 'position', 'note', 'auto_added')
             ->withTimestamps()
             ->orderBy('position');
+    }
+
+    /**
+     * Albums the owner removed by hand, which auto-add must never put back.
+     */
+    public function autoAddExclusions(): BelongsToMany
+    {
+        return $this->belongsToMany(Album::class, 'album_list_auto_add_exclusions')->withTimestamps();
+    }
+
+    /**
+     * Remember that the owner took an album off this list by hand, so a later
+     * auto-add catch-up leaves it out. Only custom lists can auto-add.
+     */
+    public function recordManualRemoval(int $albumId): void
+    {
+        if ($this->type === 'custom') {
+            $this->autoAddExclusions()->syncWithoutDetaching([$albumId]);
+        }
     }
 
     /**

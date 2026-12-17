@@ -7,6 +7,8 @@ use App\Models\Album;
 use App\Models\AlbumList;
 use App\Models\AlbumListAlbum;
 use App\Models\AlbumReview;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -39,10 +41,23 @@ class AlbumReviewController extends Controller
                 }
             }
 
-            AlbumReview::query()->updateOrCreate(
+            $review = AlbumReview::query()->updateOrCreate(
                 ['user_id' => $user->id, 'album_id' => $album->id],
                 $attributes,
             );
+
+            if ($review->wasRecentlyCreated) {
+                $this->autoAddListsFor($user, $album)->each(function (AlbumList $list) use ($album): void {
+                    if ($list->albums()->where('album_id', $album->id)->exists()
+                        || $list->autoAddExclusions()->where('album_id', $album->id)->exists()) {
+                        return;
+                    }
+
+                    $maxPosition = $list->albums()->max('album_album_list.position') ?? 0;
+
+                    $list->albums()->attach($album->id, ['position' => $maxPosition + 1, 'auto_added' => true]);
+                });
+            }
 
             $reviewedList = $user->reviewedList()->firstOrFail();
 
@@ -70,13 +85,38 @@ class AlbumReviewController extends Controller
     }
 
     /**
+     * The owner's lists that collect reviewed releases from the album's release year.
+     *
+     * A new review appends the album to these lists, unless the owner removed
+     * it by hand before, and deleting the review takes it off them again when
+     * it was added automatically. Edits to an existing review touch neither, so a
+     * list's ranking stays as the owner left it.
+     *
+     * @return EloquentCollection<int, AlbumList>
+     */
+    private function autoAddListsFor(User $user, Album $album): EloquentCollection
+    {
+        $releaseYear = (int) substr((string) $album->release_date, 0, 4);
+
+        if ($releaseYear === 0) {
+            return new EloquentCollection;
+        }
+
+        return $user->albumLists()
+            ->where('type', 'custom')
+            ->where('auto_add_release_year', $releaseYear)
+            ->get();
+    }
+
+    /**
      * Delete the review for the given album and move it back to the user's library.
      *
      * Without `restore_to_source`, the album lands at the end of Listen Later. With
      * `restore_to_source`, the album is placed back into the list and position it
      * came from (recorded when the review was first created); existing albums at or
      * after that position shift one step to make room. Falls back to Listen Later if
-     * the source list no longer exists.
+     * the source list no longer exists. The album also leaves every list that
+     * added it automatically; copies the owner placed by hand stay.
      */
     public function destroy(Request $request, AlbumList $albumList, Album $album): JsonResponse
     {
@@ -117,6 +157,12 @@ class AlbumReviewController extends Controller
 
             $review->delete();
             $albumList->albums()->detach($album->id);
+
+            AlbumListAlbum::query()
+                ->whereIn('album_list_id', $this->autoAddListsFor($user, $album)->modelKeys())
+                ->where('album_id', $album->id)
+                ->where('auto_added', true)
+                ->delete();
 
             if ($targetList->albums()->where('album_id', $album->id)->exists()) {
                 return $targetList;

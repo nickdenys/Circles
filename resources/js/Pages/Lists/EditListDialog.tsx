@@ -1,7 +1,7 @@
 import { router } from '@inertiajs/react';
 import axios, { AxiosError } from 'axios';
 import { Check, Loader2 } from 'lucide-react';
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, ReactNode, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/kit/Button';
@@ -15,8 +15,96 @@ interface EditListDialogProps {
     title: string;
     description: string | null;
     showScores: boolean;
+    autoAddReleaseYear: number | null;
+    currentYear: number;
     open: boolean;
     onOpenChange: (open: boolean) => void;
+}
+
+/** An on/off switch in the style of the app's settings rows. */
+function Switch({ id, checked, onChange }: { id: string; checked: boolean; onChange: (checked: boolean) => void }) {
+    return (
+        <button
+            id={id}
+            type="button"
+            role="switch"
+            aria-checked={checked}
+            aria-labelledby={`${id}-title`}
+            aria-describedby={`${id}-description`}
+            onClick={() => onChange(!checked)}
+            style={{
+                position: 'relative',
+                width: 40,
+                height: 24,
+                flex: 'none',
+                padding: 0,
+                border: 'none',
+                borderRadius: 999,
+                background: checked ? 'var(--accent)' : 'var(--line-strong)',
+                cursor: 'pointer',
+                transition: 'background var(--dur-fast) var(--ease-out)',
+            }}
+        >
+            <span
+                style={{
+                    position: 'absolute',
+                    top: 3,
+                    left: checked ? 19 : 3,
+                    width: 18,
+                    height: 18,
+                    borderRadius: '50%',
+                    background: '#fff',
+                    boxShadow: '0 1px 2px rgba(0,0,0,0.25)',
+                    transition: 'left var(--dur-fast) var(--ease-out)',
+                }}
+            />
+        </button>
+    );
+}
+
+function OptionRow({
+    id,
+    title,
+    description,
+    checked,
+    onChange,
+    children,
+}: {
+    id: string;
+    title: string;
+    description: string;
+    checked: boolean;
+    onChange: (checked: boolean) => void;
+    children?: ReactNode;
+}) {
+    return (
+        <div style={{ padding: '14px 0', borderBottom: '1px solid var(--line)' }}>
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: 16 }}>
+                <label htmlFor={id} style={{ flex: 1, cursor: 'pointer' }}>
+                    <span
+                        id={`${id}-title`}
+                        style={{ display: 'block', fontSize: 15, fontWeight: 600, color: 'var(--fg1)' }}
+                    >
+                        {title}
+                    </span>
+                    <span
+                        id={`${id}-description`}
+                        style={{
+                            display: 'block',
+                            marginTop: 3,
+                            fontSize: 13.5,
+                            lineHeight: 1.5,
+                            color: 'var(--fg2)',
+                        }}
+                    >
+                        {description}
+                    </span>
+                </label>
+                <Switch id={id} checked={checked} onChange={onChange} />
+            </div>
+            {checked && children && <div style={{ marginTop: 12 }}>{children}</div>}
+        </div>
+    );
 }
 
 export default function EditListDialog({
@@ -24,12 +112,21 @@ export default function EditListDialog({
     title: initialTitle,
     description: initialDescription,
     showScores: initialShowScores,
+    autoAddReleaseYear: initialAutoAddReleaseYear,
+    currentYear,
     open,
     onOpenChange,
 }: EditListDialogProps) {
     const [title, setTitle] = useState(initialTitle);
     const [description, setDescription] = useState(initialDescription ?? '');
     const [showScores, setShowScores] = useState(initialShowScores);
+    const [autoAdd, setAutoAdd] = useState(initialAutoAddReleaseYear !== null);
+    const [autoAddYear, setAutoAddYear] = useState(String(initialAutoAddReleaseYear ?? currentYear));
+    const yearOptions = Array.from({ length: 17 }, (_, offset) => currentYear + 1 - offset);
+    if (initialAutoAddReleaseYear !== null && !yearOptions.includes(initialAutoAddReleaseYear)) {
+        yearOptions.push(initialAutoAddReleaseYear);
+        yearOptions.sort((a, b) => b - a);
+    }
     const [processing, setProcessing] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [conflict, setConflict] = useState<SlugHistoryConflict | null>(null);
@@ -39,10 +136,12 @@ export default function EditListDialog({
             setTitle(initialTitle);
             setDescription(initialDescription ?? '');
             setShowScores(initialShowScores);
+            setAutoAdd(initialAutoAddReleaseYear !== null);
+            setAutoAddYear(String(initialAutoAddReleaseYear ?? currentYear));
             setErrors({});
             setConflict(null);
         }
-    }, [open, initialTitle, initialDescription, initialShowScores]);
+    }, [open, initialTitle, initialDescription, initialShowScores, initialAutoAddReleaseYear, currentYear]);
 
     function submit(force: boolean) {
         setProcessing(true);
@@ -53,6 +152,7 @@ export default function EditListDialog({
                 title,
                 description,
                 show_scores: showScores,
+                auto_add_release_year: autoAdd ? Number(autoAddYear) : null,
                 force_slug: force,
             })
             .then(() => {
@@ -155,41 +255,64 @@ export default function EditListDialog({
                             optional
                             multiline
                         />
-                        <label
-                            htmlFor="edit-show-scores"
-                            style={{ display: 'flex', alignItems: 'flex-start', gap: 12, cursor: 'pointer' }}
-                        >
-                            <input
+                        <div style={{ borderTop: '1px solid var(--line)', paddingTop: 18 }}>
+                            <Label style={{ display: 'block', marginBottom: 4 }}>List options</Label>
+                            <OptionRow
                                 id="edit-show-scores"
-                                type="checkbox"
+                                title="Show scores"
+                                description="Show your review score next to each album, here and on the share link."
                                 checked={showScores}
-                                onChange={(event) => setShowScores(event.target.checked)}
-                                style={{
-                                    width: 18,
-                                    height: 18,
-                                    margin: '1px 0 0',
-                                    flex: 'none',
-                                    accentColor: 'var(--accent)',
-                                    cursor: 'pointer',
-                                }}
+                                onChange={setShowScores}
                             />
-                            <span>
-                                <Label ink style={{ display: 'block' }}>
-                                    Show scores
-                                </Label>
-                                <span
+                            <OptionRow
+                                id="edit-auto-add"
+                                title="Auto-add reviewed albums"
+                                description="Albums you review from the chosen year join the bottom of this list. Removing a review takes them off again."
+                                checked={autoAdd}
+                                onChange={setAutoAdd}
+                            >
+                                <div
                                     style={{
-                                        display: 'block',
-                                        marginTop: 4,
-                                        fontSize: 13,
-                                        lineHeight: 1.45,
-                                        color: 'var(--fg2)',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: 10,
+                                        flexWrap: 'wrap',
+                                        fontSize: 14,
+                                        color: 'var(--fg1)',
                                     }}
                                 >
-                                    Show the score from your review next to each album, here and on the share link.
-                                </span>
-                            </span>
-                        </label>
+                                    <label htmlFor="edit-auto-add-year">Albums released in</label>
+                                    <select
+                                        id="edit-auto-add-year"
+                                        value={autoAddYear}
+                                        onChange={(event) => setAutoAddYear(event.target.value)}
+                                        aria-invalid={!!errors.auto_add_release_year || undefined}
+                                        style={{
+                                            padding: '7px 30px 7px 12px',
+                                            borderRadius: 8,
+                                            border: `1.5px solid ${errors.auto_add_release_year ? 'var(--critical)' : 'var(--line-strong)'}`,
+                                            background: 'var(--surface-2)',
+                                            color: 'var(--fg1)',
+                                            fontFamily: 'var(--font-sans)',
+                                            fontSize: 14,
+                                            fontWeight: 600,
+                                            cursor: 'pointer',
+                                        }}
+                                    >
+                                        {yearOptions.map((year) => (
+                                            <option key={year} value={String(year)}>
+                                                {year}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                                {errors.auto_add_release_year && (
+                                    <p style={{ margin: '7px 0 0', fontSize: 12.5, color: 'var(--critical)' }}>
+                                        {errors.auto_add_release_year}
+                                    </p>
+                                )}
+                            </OptionRow>
+                        </div>
                     </form>
                 </CardModal>
             )}

@@ -10,12 +10,14 @@ use App\Http\Requests\UpdateAlbumListSortRequest;
 use App\Jobs\FetchAlbumGenres;
 use App\Models\AlbumList;
 use App\Models\AlbumListSlugHistory;
+use App\Models\AlbumReview;
 use App\Services\SpotifyService;
 use App\Support\AlbumListSlugger;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -156,6 +158,7 @@ class AlbumListController extends Controller
                 'type' => $albumList->type,
                 'mode' => $albumList->mode->value,
                 'showScores' => $albumList->showsScores(),
+                'autoAddReleaseYear' => $albumList->auto_add_release_year,
                 'isShared' => $albumList->isShared(),
                 'shareUrl' => $albumList->shareUrl(),
                 ...$this->listTotals($albumList, $release),
@@ -237,6 +240,30 @@ class AlbumListController extends Controller
             'rating' => $review ? (float) $review->rating : null,
             'review' => $review?->review,
         ];
+    }
+
+    /**
+     * Append the owner's already reviewed albums from the list's auto-add
+     * release year to the bottom of the list, oldest review first, skipping
+     * albums the list already holds and albums the owner removed by hand.
+     */
+    private function catchUpAutoAddList(AlbumList $albumList): void
+    {
+        $albumIds = AlbumReview::query()
+            ->join('albums', 'albums.id', '=', 'album_reviews.album_id')
+            ->where('album_reviews.user_id', $albumList->user_id)
+            ->whereRaw('substr(albums.release_date, 1, 4) = ?', [(string) $albumList->auto_add_release_year])
+            ->whereNotIn('album_reviews.album_id', $albumList->albums()->pluck('albums.id'))
+            ->whereNotIn('album_reviews.album_id', $albumList->autoAddExclusions()->pluck('albums.id'))
+            ->orderBy('album_reviews.created_at')
+            ->orderBy('album_reviews.id')
+            ->pluck('album_reviews.album_id');
+
+        $position = $albumList->albums()->max('album_album_list.position') ?? 0;
+
+        foreach ($albumIds as $albumId) {
+            $albumList->albums()->attach($albumId, ['position' => ++$position, 'auto_added' => true]);
+        }
     }
 
     /**
@@ -333,28 +360,43 @@ class AlbumListController extends Controller
         $data = [
             'title' => $request->validated('title'),
             'description' => $request->validated('description'),
-            'show_scores' => $request->boolean('show_scores'),
         ];
+
+        if ($request->has('show_scores')) {
+            $data['show_scores'] = $request->boolean('show_scores');
+        }
+
+        if ($request->has('auto_add_release_year')) {
+            $data['auto_add_release_year'] = $request->validated('auto_add_release_year');
+        }
 
         $oldSlug = $albumList->slug;
         $newSlug = $resolution['slug'];
 
-        if ($newSlug !== $oldSlug) {
-            AlbumListSlugHistory::query()->create([
-                'album_list_id' => $albumList->id,
-                'user_id' => $user->id,
-                'slug' => $oldSlug,
-                'created_at' => now(),
-            ]);
+        DB::transaction(function () use ($albumList, $user, $data, $oldSlug, $newSlug, $force, $slugger): void {
+            if ($newSlug !== $oldSlug) {
+                AlbumListSlugHistory::query()->create([
+                    'album_list_id' => $albumList->id,
+                    'user_id' => $user->id,
+                    'slug' => $oldSlug,
+                    'created_at' => now(),
+                ]);
 
-            $data['slug'] = $newSlug;
-        }
+                $data['slug'] = $newSlug;
+            }
 
-        $albumList->update($data);
+            $previousAutoAddYear = $albumList->auto_add_release_year;
 
-        if ($force) {
-            $slugger->purgeHistoryFor($user, $newSlug);
-        }
+            $albumList->update($data);
+
+            if ($albumList->auto_add_release_year !== null && $albumList->auto_add_release_year !== $previousAutoAddYear) {
+                $this->catchUpAutoAddList($albumList);
+            }
+
+            if ($force) {
+                $slugger->purgeHistoryFor($user, $newSlug);
+            }
+        });
 
         return redirect()->route('lists.show', ['listSlug' => $albumList->slug], 303);
     }

@@ -63,7 +63,10 @@ class MoveAlbum extends Tool
             ->update([
                 'album_list_id' => $toList->id,
                 'position' => $maxPosition + 1,
+                'auto_added' => false,
             ]);
+
+        $fromList->recordManualRemoval($album->id);
 
         return Response::json([
             'message' => "Moved \"{$album->title}\" from \"{$fromList->title}\" to \"{$toList->title}\".",
