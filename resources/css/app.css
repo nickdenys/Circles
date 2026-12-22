@@ -437,6 +437,17 @@ body {
         display: none !important;
     }
 }
+:root {
+    --genres-column: minmax(0, 1.3fr);
+}
+@media (max-width: 1279px) {
+    :root {
+        --genres-column: ;
+    }
+    .genres-col {
+        display: none;
+    }
+}
 @keyframes toastIn {
     from {
         opacity: 0;

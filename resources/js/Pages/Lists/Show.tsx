@@ -125,11 +125,12 @@ type ViewMode = 'grid' | 'table' | 'list';
 
 /**
  * Column template shared by the table header and its rows. The dense list view
- * swaps the large cover for a thumbnail and gives the artist its own column.
+ * swaps the large cover for a thumbnail and gives the artist and genres their own columns.
+ * `--genres-column` is empty on narrower windows, where app.css hides the genres.
  */
 function tableColumns(dense: boolean): string {
     return dense
-        ? '20px 26px 32px minmax(0, 1.2fr) minmax(0, 1fr) 72px 200px 50px 28px'
+        ? '20px 26px 32px minmax(0, 1.2fr) minmax(0, 0.8fr) var(--genres-column) 72px 130px 50px 28px'
         : '20px 26px 76px 1fr 72px 200px 50px 34px';
 }
 
@@ -495,6 +496,49 @@ function AlbumCover({ album, size, radius = 10 }: { album: AlbumItem; size?: num
     );
 }
 
+/**
+ * The album's genres as small tags. On a single line, tags that do not fit are left out
+ * whole instead of being cut off; the full list shows on hover.
+ */
+function AlbumGenres({ genres, wrap = false, style }: { genres: string[]; wrap?: boolean; style?: CSSProperties }) {
+    return (
+        <div
+            className="album-genres"
+            title={genres.join(', ') || undefined}
+            style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: 4,
+                maxHeight: wrap ? undefined : 17,
+                overflow: 'hidden',
+                ...style,
+            }}
+        >
+            {genres.map((genre) => (
+                <span
+                    key={genre}
+                    style={{
+                        maxWidth: '100%',
+                        height: 17,
+                        padding: '0 6px',
+                        borderRadius: 4,
+                        background: 'color-mix(in srgb, var(--line-strong) 45%, transparent)',
+                        color: 'var(--fg2)',
+                        fontSize: 10.5,
+                        fontWeight: 500,
+                        lineHeight: '17px',
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                    }}
+                >
+                    {genre}
+                </span>
+            ))}
+        </div>
+    );
+}
+
 function GridAlbumCard({
     album,
     index,
@@ -671,6 +715,7 @@ function GridAlbumCard({
                     {album.artists}
                 </div>
                 {releaseYear && <Label style={{ fontSize: 10, marginTop: 1 }}>{releaseYear}</Label>}
+                {album.genres.length > 0 && <AlbumGenres genres={album.genres} style={{ marginTop: 5 }} />}
             </div>
         </div>
     );
@@ -1191,6 +1236,15 @@ function TableAlbumRow({
                     </div>
                 </div>
 
+                {/* Below the row rather than inside it, so the tags can run under the score and menu. */}
+                {!dense && album.genres.length > 0 && (
+                    <AlbumGenres
+                        genres={album.genres}
+                        wrap
+                        style={{ margin: `-3px 2px 12px ${draggable ? 126 : 98}px` }}
+                    />
+                )}
+
                 {hasNote && (
                     <div
                         style={{
@@ -1304,6 +1358,9 @@ function TableAlbumRow({
                         >
                             {album.artists}
                         </div>
+                        <div className="genres-col" style={{ minWidth: 0 }}>
+                            <AlbumGenres genres={album.genres} />
+                        </div>
                     </>
                 ) : (
                     <div style={{ minWidth: 0 }}>
@@ -1331,6 +1388,7 @@ function TableAlbumRow({
                         >
                             {album.artists}
                         </div>
+                        {album.genres.length > 0 && <AlbumGenres genres={album.genres} style={{ marginTop: 7 }} />}
                     </div>
                 )}
                 <RowActionBar
@@ -2261,6 +2319,7 @@ export default function Show({ list, albums, sort, direction, release, currentYe
                                 <span />
                                 <Label>Album</Label>
                                 {viewMode === 'list' && <Label>Artist</Label>}
+                                {viewMode === 'list' && <Label className="genres-col">Genres</Label>}
                                 <span />
                                 <Label className="meta-col" style={{ textAlign: 'right' }}>
                                     Year · Tracks
