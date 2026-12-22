@@ -1,15 +1,19 @@
 import { router } from '@inertiajs/react';
+import axios from 'axios';
 import { Check, Copy, Globe, Link2, Loader2, Lock } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
 
 import { Button } from '@/components/kit/Button';
 import { CardModal } from '@/components/kit/CardModal';
 import { Label } from '@/components/kit/Label';
+import { ViewModeToggle, type ViewMode } from '@/components/kit/ViewModeToggle';
 
 interface ShareListDialogProps {
     listId: number;
     isShared: boolean;
     shareUrl: string | null;
+    defaultView: ViewMode;
     open: boolean;
     onOpenChange: (open: boolean) => void;
 }
@@ -18,11 +22,15 @@ export default function ShareListDialog({
     listId,
     isShared,
     shareUrl,
+    defaultView,
     open,
     onOpenChange,
 }: ShareListDialogProps) {
     const [processing, setProcessing] = useState(false);
     const [copied, setCopied] = useState(false);
+    const [savingView, setSavingView] = useState(false);
+    /* One request at a time: a share response carries the list's props and would undo a view still being saved. */
+    const busy = processing || savingView;
     const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     useEffect(() => {
@@ -52,6 +60,23 @@ export default function ShareListDialog({
         }
 
         router.post(`/lists/${listId}/share`, {}, options);
+    }
+
+    function changeDefaultView(mode: ViewMode) {
+        const previous = defaultView;
+
+        setSavingView(true);
+        router.replaceProp('list.viewMode', mode);
+        axios
+            .patch(`/lists/${listId}/view`, { view_mode: mode }, { timeout: 10000 })
+            .catch(() => {
+                /* The owner may have left, or come back and picked again, before this failed. */
+                router.replaceProp('list', (list: { id: number; viewMode: ViewMode | null } | undefined) =>
+                    list?.id === listId && list.viewMode === mode ? { ...list, viewMode: previous } : list,
+                );
+                toast.error('Could not save the default view. Please try again.');
+            })
+            .finally(() => setSavingView(false));
     }
 
     function copyLink() {
@@ -85,7 +110,7 @@ export default function ShareListDialog({
                         type="button"
                         icon={processing ? undefined : isShared ? Lock : Globe}
                         onClick={toggleSharing}
-                        disabled={processing}
+                        disabled={busy}
                         id="toggle-sharing-button"
                     >
                         {processing && <Loader2 size={15} strokeWidth={2} className="animate-spin" />}
@@ -141,6 +166,36 @@ export default function ShareListDialog({
                         </Label>
                     </div>
                 )}
+
+                <div
+                    role="group"
+                    aria-label="Default view"
+                    aria-describedby="share-default-view-hint"
+                    style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 16,
+                        borderTop: '1px solid var(--line)',
+                        paddingTop: 18,
+                    }}
+                >
+                    <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--fg1)' }}>Default view</div>
+                        <div
+                            id="share-default-view-hint"
+                            style={{ fontSize: 13.5, lineHeight: 1.5, color: 'var(--fg2)', marginTop: 2 }}
+                        >
+                            How the list opens for visitors. They can still switch.
+                        </div>
+                    </div>
+                    <ViewModeToggle
+                        viewMode={defaultView}
+                        onChange={changeDefaultView}
+                        locked={busy}
+                        idPrefix="share-"
+                    />
+                </div>
             </div>
         </CardModal>
     );

@@ -26,7 +26,7 @@ interface SharedList {
     description: string | null;
     type: ListType;
     showScores: boolean;
-    /** The view the owner last picked; null until they pick one. */
+    /** The view the owner chose in the share dialog; null until they choose one. */
     viewMode: ViewMode | null;
     imageUrl: string | null;
     owner: { name: string; avatar: string | null };
@@ -66,7 +66,7 @@ function tableColumns(dense: boolean): string {
         : '26px 76px 1fr 40px 200px 50px';
 }
 
-/** A visitor's own pick for this list wins over the owner's view, if their browser lets us keep one. */
+/** A visitor's own pick for this list wins over the owner's default, if their browser lets us keep one. */
 function initialViewMode(list: SharedList): ViewMode {
     try {
         const stored = window.localStorage.getItem(`shared-list-${list.id}-view`);

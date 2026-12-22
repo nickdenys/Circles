@@ -1,6 +1,5 @@
 import { Head, InfiniteScroll, router } from '@inertiajs/react';
 import axios from 'axios';
-import { toast } from 'sonner';
 import {
     closestCenter,
     DndContext,
@@ -78,6 +77,7 @@ interface AlbumListDetail {
     type: ListType;
     imageUrl: string | null;
     mode: ListMode;
+    /** The view the share page opens with; the owner's own view stays in their browser. */
     viewMode: ViewMode | null;
     showScores: boolean;
     autoAddReleaseYear: number | null;
@@ -132,9 +132,6 @@ function tableColumns(dense: boolean): string {
         ? '20px 26px 32px minmax(0, 1.2fr) minmax(0, 0.8fr) var(--genres-column) 72px 130px 50px 28px'
         : '20px 26px 76px 1fr 72px 200px 50px 34px';
 }
-
-/** View saves go out one at a time, across visits, so the last pick is the one that sticks. */
-let viewSaves: Promise<unknown> = Promise.resolve();
 
 const HIGHLIGHT_DURATION_MS = 2600;
 
@@ -1499,7 +1496,6 @@ export default function Show({ list, albums, sort, direction, release, currentYe
     const [refreshing, setRefreshing] = useState(false);
 
     const [viewMode, setViewMode] = useState<ViewMode>(() => {
-        if (list.viewMode) return list.viewMode;
         try {
             const stored = window.localStorage.getItem(`list-${list.id}-view`);
             return stored === 'grid' || stored === 'list' ? stored : 'table';
@@ -1510,35 +1506,12 @@ export default function Show({ list, albums, sort, direction, release, currentYe
 
     function changeViewMode(mode: ViewMode) {
         setViewMode(mode);
-        forgetBrowserView();
-        saveViewMode(mode).catch(() => toast.error('Could not save this view. Please try again.'));
-    }
-
-    /**
-     * Stored on the list, since the share page opens with the owner's view. The page's own
-     * props change right away, so coming back through the browser history shows the same view.
-     */
-    function saveViewMode(mode: ViewMode): Promise<unknown> {
-        router.replaceProp('list.viewMode', mode);
-        const save = viewSaves.then(() => axios.patch(`/lists/${list.id}/view`, { view_mode: mode }));
-        viewSaves = save.catch(() => undefined);
-        return save;
-    }
-
-    /* Views used to live only in this browser. An earlier pick moves to the list once. */
-    function forgetBrowserView() {
         try {
-            window.localStorage.removeItem(`list-${list.id}-view`);
+            window.localStorage.setItem(`list-${list.id}-view`, mode);
         } catch {
             /* ignore */
         }
     }
-
-    useEffect(() => {
-        if (!list.viewMode && viewMode !== 'table') {
-            saveViewMode(viewMode).then(forgetBrowserView, () => undefined);
-        }
-    }, []);
 
     const [orderedAlbums, setOrderedAlbums] = useState<AlbumItem[]>(albums.data);
     const [albumCount, setAlbumCount] = useState(list.albumsCount);
@@ -2377,6 +2350,7 @@ export default function Show({ list, albums, sort, direction, release, currentYe
                 listId={list.id}
                 isShared={list.isShared}
                 shareUrl={list.shareUrl}
+                defaultView={list.viewMode ?? 'table'}
                 open={shareDialogOpen}
                 onOpenChange={setShareDialogOpen}
             />

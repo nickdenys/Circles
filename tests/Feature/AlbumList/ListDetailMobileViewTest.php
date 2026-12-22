@@ -56,7 +56,7 @@ test('the list view renders thin one-line rows next to the table and grid views'
 
     expect(file_get_contents(resource_path('js/components/kit/ViewModeToggle.tsx')))
         ->toContain("type ViewMode = 'grid' | 'table' | 'list';")
-        ->toContain('id="view-mode-dense"');
+        ->toContain('view-mode-dense');
 });
 
 test('the desktop table header and meta column are dropped on mobile', function () {

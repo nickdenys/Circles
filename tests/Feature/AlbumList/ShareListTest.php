@@ -214,7 +214,7 @@ test('the share button and dialog are wired into the list detail page', function
         ->toContain('ShareListDialog');
 });
 
-test('a shared list opens with the view its owner last picked', function () {
+test('a shared list opens with the default view its owner chose', function () {
     $user = User::factory()->create();
     $list = AlbumList::factory()->create(['user_id' => $user->id, 'updated_at' => now()->subWeek()]);
     $list->share();
@@ -260,4 +260,16 @@ test('a shared list names its owner without exposing the rest of their account',
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->where('list.owner', ['name' => 'Nick', 'avatar' => 'https://i.scdn.co/image/nick'])
         );
+});
+
+test('the share dialog sets the default view, apart from the view the owner browses in', function () {
+    expect(file_get_contents(resource_path('js/Pages/Lists/ShareListDialog.tsx')))
+        ->toContain('.patch(`/lists/${listId}/view`, { view_mode: mode }')
+        ->toContain('onChange={changeDefaultView}')
+        ->toContain('idPrefix="share-"');
+
+    expect(file_get_contents(resource_path('js/Pages/Lists/Show.tsx')))
+        ->toContain("defaultView={list.viewMode ?? 'table'}")
+        ->toContain('window.localStorage.setItem(`list-${list.id}-view`, mode)')
+        ->not->toContain('/view`');
 });

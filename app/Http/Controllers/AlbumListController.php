@@ -211,8 +211,8 @@ class AlbumListController extends Controller
     }
 
     /**
-     * Remember the view the owner last picked, which the share page opens with.
-     * Switching views is not an edit, so the list's updated time stays put.
+     * Set the view the share page opens with, chosen in the share dialog.
+     * It changes nothing in the list itself, so the list's updated time stays put.
      */
     public function updateView(UpdateAlbumListViewRequest $request, AlbumList $albumList): HttpResponse
     {

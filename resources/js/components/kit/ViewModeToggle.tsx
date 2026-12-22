@@ -8,11 +8,21 @@ export type ViewMode = 'grid' | 'table' | 'list';
 interface ViewModeToggleProps {
     viewMode: ViewMode;
     onChange: (mode: ViewMode) => void;
+    /** Ignores clicks while a save runs. The buttons stay focusable, so keyboard users keep their place. */
+    locked?: boolean;
+    /** Keeps the button ids unique when a page shows more than one toggle. */
+    idPrefix?: string;
 }
 
 /** Switches a list's albums between the table, the dense list and the cover grid. */
-export function ViewModeToggle({ viewMode, onChange }: ViewModeToggleProps) {
+export function ViewModeToggle({ viewMode, onChange, locked = false, idPrefix = '' }: ViewModeToggleProps) {
     const isMobile = useIsMobile();
+
+    function pick(mode: ViewMode) {
+        if (!locked) {
+            onChange(mode);
+        }
+    }
 
     return (
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', flex: 'none' }}>
@@ -29,6 +39,8 @@ export function ViewModeToggle({ viewMode, onChange }: ViewModeToggleProps) {
                     background: 'var(--surface-2)',
                     borderRadius: 10,
                     padding: 3,
+                    opacity: locked ? 0.5 : 1,
+                    transition: locked ? 'opacity var(--dur-fast) 200ms' : undefined,
                 }}
             >
                 <IconButton
@@ -38,8 +50,9 @@ export function ViewModeToggle({ viewMode, onChange }: ViewModeToggleProps) {
                     boxSize={isMobile ? 40 : 34}
                     active={viewMode === 'table'}
                     aria-pressed={viewMode === 'table'}
-                    onClick={() => onChange('table')}
-                    id="view-mode-list"
+                    aria-disabled={locked}
+                    onClick={() => pick('table')}
+                    id={`${idPrefix}view-mode-list`}
                 />
                 <IconButton
                     icon={Rows4}
@@ -48,8 +61,9 @@ export function ViewModeToggle({ viewMode, onChange }: ViewModeToggleProps) {
                     boxSize={isMobile ? 40 : 34}
                     active={viewMode === 'list'}
                     aria-pressed={viewMode === 'list'}
-                    onClick={() => onChange('list')}
-                    id="view-mode-dense"
+                    aria-disabled={locked}
+                    onClick={() => pick('list')}
+                    id={`${idPrefix}view-mode-dense`}
                 />
                 <IconButton
                     icon={LayoutGrid}
@@ -58,8 +72,9 @@ export function ViewModeToggle({ viewMode, onChange }: ViewModeToggleProps) {
                     boxSize={isMobile ? 40 : 34}
                     active={viewMode === 'grid'}
                     aria-pressed={viewMode === 'grid'}
-                    onClick={() => onChange('grid')}
-                    id="view-mode-grid"
+                    aria-disabled={locked}
+                    onClick={() => pick('grid')}
+                    id={`${idPrefix}view-mode-grid`}
                 />
             </div>
         </div>
