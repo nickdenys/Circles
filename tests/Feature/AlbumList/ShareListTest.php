@@ -249,3 +249,15 @@ test('only the owner can set the view, and only to one that exists', function ()
 
     expect($list->refresh()->view_mode->value)->toBe('list');
 });
+
+test('a shared list names its owner without exposing the rest of their account', function () {
+    $owner = User::factory()->create(['name' => 'Nick', 'avatar' => 'https://i.scdn.co/image/nick']);
+    $list = AlbumList::factory()->create(['user_id' => $owner->id]);
+    $list->share();
+
+    $this->actingAs(User::factory()->create(['name' => 'Visitor']))
+        ->get($list->shareUrl())
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('list.owner', ['name' => 'Nick', 'avatar' => 'https://i.scdn.co/image/nick'])
+        );
+});

@@ -43,6 +43,7 @@ class SharedAlbumListController extends Controller
                 'showScores' => $albumList->showsScores(),
                 'viewMode' => $albumList->view_mode?->value,
                 'imageUrl' => $albumList->imageUrl(),
+                'owner' => $albumList->user->only('name', 'avatar'),
                 ...$this->listTotals($albumList),
             ],
             'albums' => Inertia::scroll(function () use ($albumList, $sort, $direction) {

@@ -29,6 +29,7 @@ interface SharedList {
     /** The view the owner last picked; null until they pick one. */
     viewMode: ViewMode | null;
     imageUrl: string | null;
+    owner: { name: string; avatar: string | null };
     albumsCount: number;
     totalTracks: number;
     totalRuntimeMs: number;
@@ -187,6 +188,57 @@ function AlbumText({ label, text, indent }: { label: string; text: string | null
                     {text}
                 </p>
             </div>
+        </div>
+    );
+}
+
+/** Who made the list. The initial stands in for a missing picture or one Spotify no longer serves. */
+function ListOwner({ owner }: { owner: SharedList['owner'] }) {
+    const [avatarFailed, setAvatarFailed] = useState(false);
+    const size = 28;
+
+    return (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
+            {owner.avatar && !avatarFailed ? (
+                <img
+                    src={owner.avatar}
+                    alt=""
+                    onError={() => setAvatarFailed(true)}
+                    style={{ width: size, height: size, borderRadius: '50%', flex: 'none', objectFit: 'cover' }}
+                />
+            ) : (
+                <span
+                    aria-hidden="true"
+                    style={{
+                        width: size,
+                        height: size,
+                        borderRadius: '50%',
+                        background: 'color-mix(in srgb, var(--line-strong) 45%, transparent)',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        color: 'var(--fg1)',
+                        fontFamily: 'var(--font-display)',
+                        fontWeight: 700,
+                        fontSize: 13,
+                        flex: 'none',
+                    }}
+                >
+                    {owner.name.charAt(0).toUpperCase()}
+                </span>
+            )}
+            <span
+                style={{
+                    fontSize: 14.5,
+                    color: 'var(--fg2)',
+                    minWidth: 0,
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                }}
+            >
+                Made by <span style={{ fontWeight: 600, color: 'var(--fg1)' }}>{owner.name}</span>
+            </span>
         </div>
     );
 }
@@ -733,6 +785,7 @@ export default function Shared({ list, albums }: SharedProps) {
                                 {list.description}
                             </p>
                         )}
+                        <ListOwner owner={list.owner} />
                     </div>
 
                     <CoverMosaic
