@@ -75,7 +75,7 @@ class PageMeta
      * A shared list. Handed out rather than published, so it is never indexed,
      * but the link gets pasted into chats and wants a preview worth clicking.
      */
-    public static function sharedList(AlbumList $albumList, int $albumsCount, ?string $coverUrl): self
+    public static function sharedList(AlbumList $albumList, int $albumsCount, ?string $coverUrl, ?int $coverSize = null): self
     {
         $meta = new self(
             title: $albumList->title,
@@ -89,8 +89,8 @@ class PageMeta
 
         $meta->image = $coverUrl;
         $meta->imageAlt = "Cover art from {$albumList->title}, a list shared on ".self::siteName().'.';
-        $meta->imageWidth = 640;
-        $meta->imageHeight = 640;
+        $meta->imageWidth = $coverSize ?? 640;
+        $meta->imageHeight = $coverSize ?? 640;
 
         return $meta;
     }

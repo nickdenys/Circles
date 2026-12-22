@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Album;
 use App\Models\AlbumList;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
@@ -142,7 +143,8 @@ test('a user cannot change the image of someone else\'s list', function () {
 test('the overview, home and shared page carry the uploaded image', function () {
     $user = User::factory()->create();
     $list = AlbumList::factory()->for($user)->create();
-    $list->replaceImage(UploadedFile::fake()->image('cover.jpg'));
+    $list->albums()->attach(Album::factory()->create(['cover_url' => 'https://i.scdn.co/image/newest']), ['position' => 1]);
+    $list->replaceImage(UploadedFile::fake()->image('cover.jpg', 900, 900));
     $list->share();
     $url = $list->imageUrl();
 
@@ -156,8 +158,24 @@ test('the overview, home and shared page carry the uploaded image', function () 
 
     $this->get(route('lists.shared', ['shareHash' => $list->share_hash]))
         ->assertInertia(fn ($page) => $page->where('list.imageUrl', $url))
-        ->assertSee('<meta property="og:image" content="'.url($url).'"', false);
+        ->assertSee('<meta property="og:image" content="'.url($url).'"', false)
+        ->assertSee('<meta property="og:image:width" content="900"', false)
+        ->assertSee('<meta property="og:image:height" content="900"', false);
 });
+
+test('the shared page still loads when the uploaded image is missing or damaged', function (?string $contents) {
+    $list = AlbumList::factory()->create();
+    $list->replaceImage(UploadedFile::fake()->image('cover.jpg'));
+    $list->share();
+
+    $disk = Storage::disk(AlbumList::IMAGE_DISK);
+    $contents === null ? $disk->delete($list->image_path) : $disk->put($list->image_path, $contents);
+
+    $this->get($list->shareUrl())->assertSuccessful();
+})->with([
+    'missing' => [null],
+    'cut off' => ["\x89PNG"],
+]);
 
 /**
  * An upload backed by a real file, so its type is sniffed from the content

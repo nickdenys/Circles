@@ -187,6 +187,19 @@ class AlbumList extends Model
     /**
      * Get the albums in this list.
      */
+    /**
+     * Width in pixels of the uploaded cover image, which is always square, or
+     * null when there is none or its file cannot be read.
+     */
+    public function imageSize(): ?int
+    {
+        $contents = $this->image_path
+            ? Storage::disk(self::IMAGE_DISK)->get($this->image_path)
+            : null;
+
+        return $contents ? (@getimagesizefromstring($contents)[0] ?? null) : null;
+    }
+
     public function albums(): BelongsToMany
     {
         return $this->belongsToMany(Album::class)

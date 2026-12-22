@@ -69,6 +69,7 @@ class SharedAlbumListController extends Controller
             ),
         ]);
 
+                $albumList->imageSize(),
         return $page->toResponse($request)->header('X-Robots-Tag', 'noindex, nofollow');
     }
 
