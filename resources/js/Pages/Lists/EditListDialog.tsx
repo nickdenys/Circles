@@ -441,7 +441,7 @@ export default function EditListDialog({
                             <OptionRow
                                 id="edit-show-scores"
                                 title="Show scores"
-                                description="Show your review score next to each album, here and on the share link."
+                                description="Show your score next to each album. On the share link, your written reviews show too."
                                 checked={showScores}
                                 onChange={setShowScores}
                             />

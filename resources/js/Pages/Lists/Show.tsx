@@ -1,5 +1,6 @@
 import { Head, InfiniteScroll, router } from '@inertiajs/react';
 import axios from 'axios';
+import { toast } from 'sonner';
 import {
     closestCenter,
     DndContext,
@@ -30,8 +31,6 @@ import {
     Clock,
     ExternalLink,
     GripVertical,
-    LayoutGrid,
-    List as ListIcon,
     ListMusic,
     Loader2,
     MoreHorizontal,
@@ -40,7 +39,6 @@ import {
     Play,
     Plus,
     RefreshCw,
-    Rows4,
     Share2,
     Star,
     StickyNote,
@@ -49,11 +47,13 @@ import {
 import { CSSProperties, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/kit/Button';
 import { Chip } from '@/components/kit/Chip';
+import { AlbumGenres } from '@/components/kit/AlbumGenres';
 import { CoverMosaic, MiniCover } from '@/components/kit/CoverArt';
 import { IconButton } from '@/components/kit/IconButton';
 import { Label } from '@/components/kit/Label';
 import { Score } from '@/components/kit/Score';
 import { StatBlock } from '@/components/kit/StatBlock';
+import { ViewModeToggle, type ViewMode } from '@/components/kit/ViewModeToggle';
 import { listColor } from '@/components/kit/theme';
 import { TopBar } from '@/components/kit/TopBar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -78,6 +78,7 @@ interface AlbumListDetail {
     type: ListType;
     imageUrl: string | null;
     mode: ListMode;
+    viewMode: ViewMode | null;
     showScores: boolean;
     autoAddReleaseYear: number | null;
     albumsCount: number;
@@ -121,8 +122,6 @@ interface ShowProps {
 
 type ReleaseFilterValue = 'current' | 'older' | null;
 
-type ViewMode = 'grid' | 'table' | 'list';
-
 /**
  * Column template shared by the table header and its rows. The dense list view
  * swaps the large cover for a thumbnail and gives the artist and genres their own columns.
@@ -133,6 +132,9 @@ function tableColumns(dense: boolean): string {
         ? '20px 26px 32px minmax(0, 1.2fr) minmax(0, 0.8fr) var(--genres-column) 72px 130px 50px 28px'
         : '20px 26px 76px 1fr 72px 200px 50px 34px';
 }
+
+/** View saves go out one at a time, across visits, so the last pick is the one that sticks. */
+let viewSaves: Promise<unknown> = Promise.resolve();
 
 const HIGHLIGHT_DURATION_MS = 2600;
 
@@ -492,49 +494,6 @@ function AlbumCover({ album, size, radius = 10 }: { album: AlbumItem; size?: num
             }}
         >
             <Music size={28} strokeWidth={2} />
-        </div>
-    );
-}
-
-/**
- * The album's genres as small tags. On a single line, tags that do not fit are left out
- * whole instead of being cut off; the full list shows on hover.
- */
-function AlbumGenres({ genres, wrap = false, style }: { genres: string[]; wrap?: boolean; style?: CSSProperties }) {
-    return (
-        <div
-            className="album-genres"
-            title={genres.join(', ') || undefined}
-            style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                gap: 4,
-                maxHeight: wrap ? undefined : 17,
-                overflow: 'hidden',
-                ...style,
-            }}
-        >
-            {genres.map((genre) => (
-                <span
-                    key={genre}
-                    style={{
-                        maxWidth: '100%',
-                        height: 17,
-                        padding: '0 6px',
-                        borderRadius: 4,
-                        background: 'color-mix(in srgb, var(--line-strong) 45%, transparent)',
-                        color: 'var(--fg2)',
-                        fontSize: 10.5,
-                        fontWeight: 500,
-                        lineHeight: '17px',
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                    }}
-                >
-                    {genre}
-                </span>
-            ))}
         </div>
     );
 }
@@ -1540,19 +1499,46 @@ export default function Show({ list, albums, sort, direction, release, currentYe
     const [refreshing, setRefreshing] = useState(false);
 
     const [viewMode, setViewMode] = useState<ViewMode>(() => {
-        if (typeof window === 'undefined') return 'table';
-        const stored = window.localStorage.getItem(`list-${list.id}-view`);
-        return stored === 'grid' || stored === 'list' ? stored : 'table';
+        if (list.viewMode) return list.viewMode;
+        try {
+            const stored = window.localStorage.getItem(`list-${list.id}-view`);
+            return stored === 'grid' || stored === 'list' ? stored : 'table';
+        } catch {
+            return 'table';
+        }
     });
 
     function changeViewMode(mode: ViewMode) {
         setViewMode(mode);
+        forgetBrowserView();
+        saveViewMode(mode).catch(() => toast.error('Could not save this view. Please try again.'));
+    }
+
+    /**
+     * Stored on the list, since the share page opens with the owner's view. The page's own
+     * props change right away, so coming back through the browser history shows the same view.
+     */
+    function saveViewMode(mode: ViewMode): Promise<unknown> {
+        router.replaceProp('list.viewMode', mode);
+        const save = viewSaves.then(() => axios.patch(`/lists/${list.id}/view`, { view_mode: mode }));
+        viewSaves = save.catch(() => undefined);
+        return save;
+    }
+
+    /* Views used to live only in this browser. An earlier pick moves to the list once. */
+    function forgetBrowserView() {
         try {
-            window.localStorage.setItem(`list-${list.id}-view`, mode);
+            window.localStorage.removeItem(`list-${list.id}-view`);
         } catch {
             /* ignore */
         }
     }
+
+    useEffect(() => {
+        if (!list.viewMode && viewMode !== 'table') {
+            saveViewMode(viewMode).then(forgetBrowserView, () => undefined);
+        }
+    }, []);
 
     const [orderedAlbums, setOrderedAlbums] = useState<AlbumItem[]>(albums.data);
     const [albumCount, setAlbumCount] = useState(list.albumsCount);
@@ -2126,53 +2112,7 @@ export default function Show({ list, albums, sort, direction, release, currentYe
                             <ReleaseFilter release={release} currentYear={currentYear} />
                         )}
                     </div>
-                    {hasAlbums && (
-                        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flex: 'none' }}>
-                            {!isMobile && (
-                                <Label style={{ fontSize: 10 }}>
-                                    {viewMode === 'grid' ? 'Grid' : viewMode === 'list' ? 'List' : 'Table'}
-                                </Label>
-                            )}
-                            <div
-                                style={{
-                                    display: 'flex',
-                                    gap: 4,
-                                    alignItems: 'center',
-                                    background: 'var(--surface-2)',
-                                    borderRadius: 10,
-                                    padding: 3,
-                                }}
-                            >
-                                <IconButton
-                                    icon={ListIcon}
-                                    label="Table"
-                                    size={18}
-                                    boxSize={isMobile ? 40 : 34}
-                                    active={viewMode === 'table'}
-                                    onClick={() => changeViewMode('table')}
-                                    id="view-mode-list"
-                                />
-                                <IconButton
-                                    icon={Rows4}
-                                    label="List"
-                                    size={18}
-                                    boxSize={isMobile ? 40 : 34}
-                                    active={viewMode === 'list'}
-                                    onClick={() => changeViewMode('list')}
-                                    id="view-mode-dense"
-                                />
-                                <IconButton
-                                    icon={LayoutGrid}
-                                    label="Grid"
-                                    size={18}
-                                    boxSize={isMobile ? 40 : 34}
-                                    active={viewMode === 'grid'}
-                                    onClick={() => changeViewMode('grid')}
-                                    id="view-mode-grid"
-                                />
-                            </div>
-                        </div>
-                    )}
+                    {hasAlbums && <ViewModeToggle viewMode={viewMode} onChange={changeViewMode} />}
                 </div>
 
                 {showReleaseFilter && isMobile && (

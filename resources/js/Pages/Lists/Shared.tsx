@@ -4,13 +4,17 @@
  * data lives on Lists/Show and is deliberately absent here.
  */
 import { Head, InfiniteScroll } from '@inertiajs/react';
-import { CheckCircle, Clock, Loader2, Music, Play } from 'lucide-react';
-import { ReactNode, useState } from 'react';
+import { CheckCircle, Clock, Loader2, Music, Play, StickyNote } from 'lucide-react';
+import { CSSProperties, ReactNode, useState } from 'react';
+import { AlbumGenres } from '@/components/kit/AlbumGenres';
 import { CoverMosaic, MiniCover } from '@/components/kit/CoverArt';
+import { IconButton } from '@/components/kit/IconButton';
 import { Label } from '@/components/kit/Label';
 import { Score } from '@/components/kit/Score';
 import { StatBlock } from '@/components/kit/StatBlock';
 import { listColor } from '@/components/kit/theme';
+import { ViewModeToggle, type ViewMode } from '@/components/kit/ViewModeToggle';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useIsMobile } from '@/hooks/use-is-mobile';
 import PublicLayout from '@/Layouts/PublicLayout';
 
@@ -22,6 +26,8 @@ interface SharedList {
     description: string | null;
     type: ListType;
     showScores: boolean;
+    /** The view the owner last picked; null until they pick one. */
+    viewMode: ViewMode | null;
     imageUrl: string | null;
     albumsCount: number;
     totalTracks: number;
@@ -36,15 +42,38 @@ interface SharedAlbum {
     runtimeMs: number;
     totalTracks: number;
     releaseDate: string;
-    spotifyUri: string;
+    spotifyUrl: string;
+    genres: string[];
     note: string | null;
     rating: number | null;
+    review: string | null;
 }
 
 interface SharedProps {
     list: SharedList;
     albums: { data: SharedAlbum[]; next_page_url: string | null };
     [key: string]: unknown;
+}
+
+/**
+ * Column template shared by the header and its rows. The dense list view swaps the
+ * large cover for a thumbnail and gives the artist and genres their own columns.
+ */
+function tableColumns(dense: boolean): string {
+    return dense
+        ? '26px 32px minmax(0, 1.2fr) minmax(0, 0.8fr) var(--genres-column) 40px 130px 50px'
+        : '26px 76px 1fr 40px 200px 50px';
+}
+
+/** A visitor's own pick for this list wins over the owner's view, if their browser lets us keep one. */
+function initialViewMode(list: SharedList): ViewMode {
+    try {
+        const stored = window.localStorage.getItem(`shared-list-${list.id}-view`);
+        if (stored === 'grid' || stored === 'list' || stored === 'table') return stored;
+    } catch {
+        /* ignore */
+    }
+    return list.viewMode ?? 'table';
 }
 
 function formatRuntime(ms: number): string {
@@ -83,7 +112,7 @@ function formatRuntimeStat(ms: number): { value: string; unit: string } | null {
     return { value: Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1), unit: 'hours' };
 }
 
-function AlbumCover({ album, size }: { album: SharedAlbum; size: number }) {
+function AlbumCover({ album, size }: { album: SharedAlbum; size: number | string }) {
     if (album.coverUrl) {
         return <MiniCover src={album.coverUrl} alt={album.title} size={size} radius={0} />;
     }
@@ -99,7 +128,7 @@ function AlbumCover({ album, size }: { album: SharedAlbum; size: number }) {
                 color: 'var(--fg3)',
             }}
         >
-            <Music size={Math.round(size * 0.36)} strokeWidth={2} />
+            <Music size={typeof size === 'number' ? Math.round(size * 0.36) : 48} strokeWidth={2} />
         </div>
     );
 }
@@ -109,8 +138,11 @@ function PlayLink({ album }: { album: SharedAlbum }) {
 
     return (
         <a
-            href={album.spotifyUri}
-            aria-label={`Play ${album.title}`}
+            href={album.spotifyUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Open in Spotify"
+            aria-label={`Open ${album.title} in Spotify`}
             onMouseEnter={() => setHover(true)}
             onMouseLeave={() => setHover(false)}
             style={{
@@ -133,11 +165,15 @@ function PlayLink({ album }: { album: SharedAlbum }) {
     );
 }
 
-function AlbumNote({ note, indent }: { note: string; indent: number }) {
+function AlbumText({ label, text, indent }: { label: string; text: string | null; indent: number }) {
+    if (!text?.trim()) {
+        return null;
+    }
+
     return (
         <div style={{ padding: `0 16px 13px ${indent}px` }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 7, maxWidth: 620 }}>
-                <Label accent>Note</Label>
+                <Label accent>{label}</Label>
                 <p
                     className="album-review"
                     style={{
@@ -148,8 +184,215 @@ function AlbumNote({ note, indent }: { note: string; indent: number }) {
                         whiteSpace: 'pre-wrap',
                     }}
                 >
-                    {note}
+                    {text}
                 </p>
+            </div>
+        </div>
+    );
+}
+
+/** Opens the review and note where a view has no room to print them. */
+function AlbumTextButton({ album }: { album: SharedAlbum }) {
+    const texts = [
+        { label: 'Review', text: album.review },
+        { label: 'Note', text: album.note },
+    ].filter(({ text }) => text?.trim());
+
+    if (texts.length === 0) {
+        return null;
+    }
+
+    const name = texts.map(({ label }) => label.toLowerCase()).join(' and ');
+
+    return (
+        <Popover>
+            <PopoverTrigger
+                render={
+                    <IconButton
+                        icon={StickyNote}
+                        label={`Read the ${name} of ${album.title}`}
+                        size={15}
+                        boxSize={32}
+                        style={{ color: 'var(--accent)', margin: '-9px -4px' }}
+                    />
+                }
+            />
+            <PopoverContent
+                aria-label={`${album.title}: ${name}`}
+                style={{
+                    width: 'min(340px, calc(100vw - 32px))',
+                    maxHeight: 'min(320px, var(--available-height))',
+                    overflowY: 'auto',
+                    overscrollBehavior: 'contain',
+                    padding: 16,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 14,
+                    background: 'var(--surface)',
+                    borderColor: 'var(--line-strong)',
+                    borderRadius: 12,
+                    boxShadow: 'var(--shadow-md)',
+                }}
+            >
+                {texts.map(({ label, text }) => (
+                    <div key={label} style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+                        <Label accent>{label}</Label>
+                        <p
+                            style={{
+                                margin: 0,
+                                fontSize: 13.5,
+                                lineHeight: 1.55,
+                                color: 'var(--fg2)',
+                                whiteSpace: 'pre-wrap',
+                                overflowWrap: 'anywhere',
+                            }}
+                        >
+                            {text}
+                        </p>
+                    </div>
+                ))}
+            </PopoverContent>
+        </Popover>
+    );
+}
+
+/** The whole cover opens Spotify, so it works by tap as well as by hover. */
+function SharedAlbumCard({ album, index }: { album: SharedAlbum; index: number }) {
+    const [hover, setHover] = useState(false);
+    const isMobile = useIsMobile();
+    const releaseYear = album.releaseDate ? album.releaseDate.slice(0, 4) : '';
+    const badge: CSSProperties = {
+        position: 'absolute',
+        top: 8,
+        fontFamily: 'var(--font-mono)',
+        pointerEvents: 'none',
+    };
+
+    return (
+        <div
+            data-album-db-id={album.id}
+            onMouseEnter={() => setHover(true)}
+            onMouseLeave={() => setHover(false)}
+            style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 11,
+                minWidth: 0,
+                transition: 'transform var(--dur-fast) var(--ease-out)',
+                transform: hover ? 'translateY(-4px)' : 'none',
+            }}
+        >
+            <a
+                href={album.spotifyUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Open in Spotify"
+                aria-label={`Open ${album.title} in Spotify${album.rating != null ? `, rated ${album.rating.toFixed(1)}` : ''}`}
+                style={{
+                    position: 'relative',
+                    display: 'block',
+                    borderRadius: 10,
+                    overflow: 'hidden',
+                    border: '1px solid var(--line)',
+                    boxShadow: hover ? 'var(--shadow-md)' : 'var(--shadow-sm)',
+                    transition: 'box-shadow var(--dur-fast) var(--ease-out)',
+                    aspectRatio: '1 / 1',
+                }}
+            >
+                <AlbumCover album={album} size="100%" />
+                <span
+                    style={{
+                        ...badge,
+                        left: 8,
+                        background: 'rgba(14,12,9,0.62)',
+                        color: '#fff',
+                        fontSize: 10,
+                        letterSpacing: '0.1em',
+                        padding: '3px 6px',
+                        borderRadius: 6,
+                        backdropFilter: 'blur(2px)',
+                    }}
+                >
+                    {String(index + 1).padStart(2, '0')}
+                </span>
+                {album.rating != null && (
+                    <span
+                        style={{
+                            ...badge,
+                            right: 8,
+                            background: 'var(--fg1)',
+                            color: 'var(--bg)',
+                            fontWeight: 700,
+                            fontSize: 12,
+                            padding: '3px 7px',
+                            borderRadius: 7,
+                        }}
+                    >
+                        {album.rating.toFixed(1)}
+                    </span>
+                )}
+                {!isMobile && (
+                    <span
+                        style={{
+                            position: 'absolute',
+                            inset: 0,
+                            background: 'linear-gradient(transparent 45%, rgba(0,0,0,0.5))',
+                            opacity: hover ? 1 : 0,
+                            transition: 'opacity var(--dur-fast)',
+                            display: 'flex',
+                            alignItems: 'flex-end',
+                            justifyContent: 'flex-end',
+                            padding: 11,
+                        }}
+                    >
+                        <span
+                            style={{
+                                width: 38,
+                                height: 38,
+                                borderRadius: '50%',
+                                background: 'var(--accent)',
+                                color: 'var(--accent-on)',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                boxShadow: 'var(--shadow-md)',
+                            }}
+                        >
+                            <Play size={17} strokeWidth={2} style={{ marginLeft: 1 }} />
+                        </span>
+                    </span>
+                )}
+            </a>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                    <span
+                        style={{
+                            fontSize: 14.5,
+                            fontWeight: 600,
+                            lineHeight: 1.25,
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                        }}
+                    >
+                        {album.title}
+                    </span>
+                    <AlbumTextButton album={album} />
+                </div>
+                <div
+                    style={{
+                        fontSize: 13,
+                        color: 'var(--fg2)',
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                    }}
+                >
+                    {album.artists}
+                </div>
+                {releaseYear && <Label style={{ fontSize: 10, marginTop: 1 }}>{releaseYear}</Label>}
+                {album.genres.length > 0 && <AlbumGenres genres={album.genres} style={{ marginTop: 5 }} />}
             </div>
         </div>
     );
@@ -159,15 +402,17 @@ function SharedAlbumRow({
     album,
     index,
     metric,
+    dense,
 }: {
     album: SharedAlbum;
     index: number;
     metric: 'runtime' | 'rating';
+    dense: boolean;
 }) {
     const [hover, setHover] = useState(false);
     const isMobile = useIsMobile();
     const releaseYear = album.releaseDate ? album.releaseDate.slice(0, 4) : '';
-    const hasNote = !!album.note && album.note.trim().length > 0;
+    const coverSize = isMobile ? (dense ? 40 : 54) : dense ? 32 : 76;
 
     if (isMobile) {
         return (
@@ -177,8 +422,8 @@ function SharedAlbumRow({
                         display: 'flex',
                         alignItems: 'center',
                         gap: 12,
-                        padding: '10px 2px',
-                        minHeight: 72,
+                        padding: dense ? '6px 2px' : '10px 2px',
+                        minHeight: dense ? 52 : 72,
                     }}
                 >
                     <Label style={{ fontSize: 10, width: 18, flex: 'none' }}>
@@ -186,20 +431,20 @@ function SharedAlbumRow({
                     </Label>
                     <div
                         style={{
-                            width: 54,
-                            height: 54,
+                            width: coverSize,
+                            height: coverSize,
                             flex: 'none',
-                            borderRadius: 8,
+                            borderRadius: dense ? 6 : 8,
                             overflow: 'hidden',
                             border: '1px solid var(--line)',
                         }}
                     >
-                        <AlbumCover album={album} size={54} />
+                        <AlbumCover album={album} size={coverSize} />
                     </div>
                     <div style={{ flex: 1, minWidth: 0 }}>
                         <div
                             style={{
-                                fontSize: 15.5,
+                                fontSize: dense ? 14.5 : 15.5,
                                 fontWeight: 600,
                                 letterSpacing: '-0.01em',
                                 whiteSpace: 'nowrap',
@@ -221,12 +466,14 @@ function SharedAlbumRow({
                         >
                             {album.artists}
                         </div>
-                        <Label style={{ fontSize: 10, display: 'block', marginTop: 3 }}>
-                            {releaseYear && `${releaseYear} · `}
-                            {album.totalTracks} TRK
-                            {metric === 'runtime' &&
-                                ` · ${album.runtimeMs > 0 ? formatRuntimeShort(album.runtimeMs) : '—'}`}
-                        </Label>
+                        {!dense && (
+                            <Label style={{ fontSize: 10, display: 'block', marginTop: 3 }}>
+                                {releaseYear && `${releaseYear} · `}
+                                {album.totalTracks} TRK
+                                {metric === 'runtime' &&
+                                    ` · ${album.runtimeMs > 0 ? formatRuntimeShort(album.runtimeMs) : '—'}`}
+                            </Label>
+                        )}
                     </div>
                     {metric === 'rating' && (
                         <div style={{ flex: 'none' }}>
@@ -238,7 +485,11 @@ function SharedAlbumRow({
                     </div>
                 </div>
 
-                {hasNote && <AlbumNote note={album.note as string} indent={84} />}
+                {!dense && album.genres.length > 0 && (
+                    <AlbumGenres genres={album.genres} wrap style={{ margin: '-3px 2px 12px 98px' }} />
+                )}
+                <AlbumText label="Review" text={album.review} indent={dense ? 84 : 98} />
+                <AlbumText label="Note" text={album.note} indent={dense ? 84 : 98} />
             </div>
         );
     }
@@ -257,61 +508,88 @@ function SharedAlbumRow({
             <div
                 style={{
                     display: 'grid',
-                    gridTemplateColumns: '26px 76px 1fr 40px 200px 50px',
+                    gridTemplateColumns: tableColumns(dense),
                     alignItems: 'center',
                     gap: 14,
-                    padding: '10px 12px',
+                    padding: dense ? '4px 12px' : '10px 12px',
                 }}
             >
                 <Label style={{ textAlign: 'right' }}>{String(index + 1).padStart(2, '0')}</Label>
                 <div
                     style={{
-                        width: 76,
-                        height: 76,
-                        borderRadius: 9,
+                        width: coverSize,
+                        height: coverSize,
+                        borderRadius: dense ? 5 : 9,
                         overflow: 'hidden',
                         border: '1px solid var(--line)',
                         boxShadow: hover ? 'var(--shadow-sm)' : 'none',
                         transition: 'box-shadow var(--dur-fast)',
                     }}
                 >
-                    <AlbumCover album={album} size={76} />
+                    <AlbumCover album={album} size={coverSize} />
                 </div>
-                <div style={{ minWidth: 0 }}>
-                    <div
-                        style={{
-                            fontSize: 17,
-                            fontWeight: 600,
-                            letterSpacing: '-0.01em',
-                            whiteSpace: 'nowrap',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                        }}
-                    >
-                        {album.title}
+                {dense ? (
+                    <>
+                        <div style={{ minWidth: 0, display: 'flex', alignItems: 'center', gap: 6 }}>
+                            <span
+                                style={{
+                                    fontSize: 14.5,
+                                    fontWeight: 600,
+                                    letterSpacing: '-0.01em',
+                                    whiteSpace: 'nowrap',
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                }}
+                            >
+                                {album.title}
+                            </span>
+                            <AlbumTextButton album={album} />
+                        </div>
+                        <div
+                            style={{
+                                fontSize: 13.5,
+                                color: 'var(--fg2)',
+                                whiteSpace: 'nowrap',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                            }}
+                        >
+                            {album.artists}
+                        </div>
+                        <div className="genres-col" style={{ minWidth: 0 }}>
+                            <AlbumGenres genres={album.genres} />
+                        </div>
+                    </>
+                ) : (
+                    <div style={{ minWidth: 0 }}>
+                        <div
+                            style={{
+                                fontSize: 17,
+                                fontWeight: 600,
+                                letterSpacing: '-0.01em',
+                                whiteSpace: 'nowrap',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                            }}
+                        >
+                            {album.title}
+                        </div>
+                        <div
+                            style={{
+                                fontSize: 13.5,
+                                color: 'var(--fg2)',
+                                marginTop: 1,
+                                whiteSpace: 'nowrap',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                            }}
+                        >
+                            {album.artists}
+                        </div>
+                        {album.genres.length > 0 && <AlbumGenres genres={album.genres} style={{ marginTop: 7 }} />}
                     </div>
-                    <div
-                        style={{
-                            fontSize: 13.5,
-                            color: 'var(--fg2)',
-                            marginTop: 1,
-                            whiteSpace: 'nowrap',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                        }}
-                    >
-                        {album.artists}
-                    </div>
-                </div>
-                <div
-                    style={{
-                        display: 'flex',
-                        justifyContent: 'flex-end',
-                        opacity: hover ? 1 : 0,
-                        pointerEvents: hover ? 'auto' : 'none',
-                        transition: 'opacity var(--dur-fast)',
-                    }}
-                >
+                )}
+                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
                     <PlayLink album={album} />
                 </div>
                 <Label
@@ -342,17 +620,30 @@ function SharedAlbumRow({
                 )}
             </div>
 
-            {hasNote && <AlbumNote note={album.note as string} indent={176} />}
+            {!dense && <AlbumText label="Review" text={album.review} indent={142} />}
+            {!dense && <AlbumText label="Note" text={album.note} indent={142} />}
         </div>
     );
 }
 
 export default function Shared({ list, albums }: SharedProps) {
     const isMobile = useIsMobile();
+    const [viewMode, setViewMode] = useState<ViewMode>(() => initialViewMode(list));
+    const isGrid = viewMode === 'grid';
+    const isDense = viewMode === 'list';
     const metric: 'runtime' | 'rating' = list.showScores ? 'rating' : 'runtime';
     const runtimeStat = formatRuntimeStat(list.totalRuntimeMs);
     const hasAlbums = albums.data.length > 0;
     const TypeIcon = list.type === 'reviewed' ? CheckCircle : list.type === 'system' ? Clock : null;
+
+    function changeViewMode(mode: ViewMode) {
+        setViewMode(mode);
+        try {
+            window.localStorage.setItem(`shared-list-${list.id}-view`, mode);
+        } catch {
+            /* ignore */
+        }
+    }
 
     return (
         <>
@@ -508,21 +799,26 @@ export default function Shared({ list, albums }: SharedProps) {
                     </div>
                 ) : (
                     <div style={{ marginTop: isMobile ? 16 : 22 }}>
-                        {!isMobile && (
+                        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 16 }}>
+                            <ViewModeToggle viewMode={viewMode} onChange={changeViewMode} />
+                        </div>
+                        {!isMobile && !isGrid && (
                             <div
                                 style={{
                                     display: 'grid',
-                                    gridTemplateColumns: '26px 76px 1fr 40px 200px 50px',
+                                    gridTemplateColumns: tableColumns(isDense),
                                     alignItems: 'center',
                                     gap: 14,
                                     padding: '0 12px 10px',
                                     borderBottom: '1px solid var(--line)',
-                                    marginBottom: 6,
+                                    marginBottom: isDense ? 4 : 6,
                                 }}
                             >
                                 <Label style={{ textAlign: 'right' }}>#</Label>
                                 <span />
                                 <Label>Album</Label>
+                                {isDense && <Label>Artist</Label>}
+                                {isDense && <Label className="genres-col">Genres</Label>}
                                 <span />
                                 <Label className="meta-col" style={{ textAlign: 'right' }}>
                                     Year · Tracks
@@ -534,11 +830,25 @@ export default function Shared({ list, albums }: SharedProps) {
                         )}
                         <InfiniteScroll
                             data="albums"
-                            style={{ display: 'flex', flexDirection: 'column', gap: isMobile ? 0 : 2 }}
+                            style={
+                                isGrid
+                                    ? {
+                                          display: 'grid',
+                                          gridTemplateColumns: isMobile
+                                              ? 'repeat(auto-fill, minmax(min(100%, 140px), 1fr))'
+                                              : 'repeat(auto-fill, minmax(168px, 1fr))',
+                                          gap: isMobile ? 14 : 26,
+                                      }
+                                    : {
+                                          display: 'flex',
+                                          flexDirection: 'column',
+                                          gap: isMobile || isDense ? 0 : 2,
+                                      }
+                            }
                             loading={() => (
                                 <div
                                     id="album-scroll-sentinel"
-                                    style={{ display: 'flex', justifyContent: 'center', padding: 16 }}
+                                    style={{ display: 'flex', justifyContent: 'center', padding: 16, gridColumn: '1 / -1' }}
                                 >
                                     <Loader2
                                         size={20}
@@ -549,14 +859,19 @@ export default function Shared({ list, albums }: SharedProps) {
                                 </div>
                             )}
                         >
-                            {albums.data.map((album, index) => (
-                                <SharedAlbumRow
-                                    key={album.id}
-                                    album={album}
-                                    index={index}
-                                    metric={metric}
-                                />
-                            ))}
+                            {albums.data.map((album, index) =>
+                                isGrid ? (
+                                    <SharedAlbumCard key={album.id} album={album} index={index} />
+                                ) : (
+                                    <SharedAlbumRow
+                                        key={album.id}
+                                        album={album}
+                                        index={index}
+                                        metric={metric}
+                                        dense={isDense}
+                                    />
+                                ),
+                            )}
                         </InfiniteScroll>
                     </div>
                 )}

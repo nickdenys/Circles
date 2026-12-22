@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\AlbumListMode;
+use App\Enums\AlbumListView;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -53,6 +54,7 @@ class AlbumList extends Model
         'mode',
         'sort',
         'direction',
+        'view_mode',
         'show_scores',
         'auto_add_release_year',
         'share_hash',
@@ -68,6 +70,7 @@ class AlbumList extends Model
     {
         return [
             'mode' => AlbumListMode::class,
+            'view_mode' => AlbumListView::class,
             'show_scores' => 'boolean',
             'auto_add_release_year' => 'integer',
             'shared_at' => 'datetime',
@@ -185,9 +188,6 @@ class AlbumList extends Model
     }
 
     /**
-     * Get the albums in this list.
-     */
-    /**
      * Width in pixels of the uploaded cover image, which is always square, or
      * null when there is none or its file cannot be read.
      */
@@ -200,6 +200,9 @@ class AlbumList extends Model
         return $contents ? (@getimagesizefromstring($contents)[0] ?? null) : null;
     }
 
+    /**
+     * Get the albums in this list.
+     */
     public function albums(): BelongsToMany
     {
         return $this->belongsToMany(Album::class)

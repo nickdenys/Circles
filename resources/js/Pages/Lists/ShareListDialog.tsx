@@ -100,8 +100,8 @@ export default function ShareListDialog({
             <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
                 <p style={{ margin: 0, fontSize: 14.5, lineHeight: 1.6, color: 'var(--fg2)' }}>
                     {isShared
-                        ? 'Anyone with this link can see this list, its albums, and any notes or scores on them. They see nothing else in your library, and they do not need an account.'
-                        : 'Create a link that shows this list, its albums, and any notes or scores on them to anyone who opens it. No account needed, and nothing else in your library is reachable from it.'}
+                        ? 'Anyone with this link can see this list, its albums, and any notes, scores or reviews on them. They see nothing else in your library, and they do not need an account.'
+                        : 'Create a link that shows this list, its albums, and any notes, scores or reviews on them to anyone who opens it. No account needed, and nothing else in your library is reachable from it.'}
                 </p>
 
                 {isShared && shareUrl && (

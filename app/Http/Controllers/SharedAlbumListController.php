@@ -41,6 +41,7 @@ class SharedAlbumListController extends Controller
                 'description' => $albumList->description,
                 'type' => $albumList->type,
                 'showScores' => $albumList->showsScores(),
+                'viewMode' => $albumList->view_mode?->value,
                 'imageUrl' => $albumList->imageUrl(),
                 ...$this->listTotals($albumList),
             ],
@@ -56,9 +57,11 @@ class SharedAlbumListController extends Controller
                     'runtimeMs' => $album->runtime_ms,
                     'totalTracks' => $album->total_tracks,
                     'releaseDate' => $album->release_date,
-                    'spotifyUri' => $album->spotify_uri,
+                    'spotifyUrl' => 'https://open.spotify.com/album/'.$album->spotify_id,
+                    'genres' => $album->genres ?? [],
                     'note' => $album->pivot->note,
                     'rating' => $reviews->get($album->id)?->rating,
+                    'review' => $reviews->get($album->id)?->review,
                 ]);
             }),
         ])->withViewData([
@@ -66,10 +69,10 @@ class SharedAlbumListController extends Controller
                 $albumList,
                 $albumList->albums_count,
                 $this->previewCoverUrl($albumList),
+                $albumList->imageSize(),
             ),
         ]);
 
-                $albumList->imageSize(),
         return $page->toResponse($request)->header('X-Robots-Tag', 'noindex, nofollow');
     }
 

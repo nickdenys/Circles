@@ -25,7 +25,9 @@ test('the list detail toolbar scrolls horizontally and grows its view toggle on 
 
     expect($content)
         ->toContain("className={isMobile ? 'hscroll' : undefined}")
-        ->toContain("overflowX: isMobile ? 'auto' : 'visible'")
+        ->toContain("overflowX: isMobile ? 'auto' : 'visible'");
+
+    expect(file_get_contents(resource_path('js/components/kit/ViewModeToggle.tsx')))
         ->toContain('boxSize={isMobile ? 40 : 34}');
 });
 
@@ -45,14 +47,16 @@ test('the list view renders thin one-line rows next to the table and grid views'
     $content = file_get_contents(resource_path('js/Pages/Lists/Show.tsx'));
 
     expect($content)
-        ->toContain("type ViewMode = 'grid' | 'table' | 'list';")
         ->toContain("return stored === 'grid' || stored === 'list' ? stored : 'table';")
-        ->toContain('id="view-mode-dense"')
         ->toContain("gridTemplateColumns: tableColumns(viewMode === 'list')")
         ->toContain("{viewMode === 'list' && <Label>Artist</Label>}")
         ->toContain("dense={viewMode === 'list'}")
         ->toContain('className="album-note-indicator"')
         ->toContain('{hasNote && !dense && (');
+
+    expect(file_get_contents(resource_path('js/components/kit/ViewModeToggle.tsx')))
+        ->toContain("type ViewMode = 'grid' | 'table' | 'list';")
+        ->toContain('id="view-mode-dense"');
 });
 
 test('the desktop table header and meta column are dropped on mobile', function () {

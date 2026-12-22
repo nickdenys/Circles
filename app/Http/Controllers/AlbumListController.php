@@ -7,6 +7,7 @@ use App\Http\Requests\DestroyAlbumListRequest;
 use App\Http\Requests\StoreAlbumListRequest;
 use App\Http\Requests\UpdateAlbumListRequest;
 use App\Http\Requests\UpdateAlbumListSortRequest;
+use App\Http\Requests\UpdateAlbumListViewRequest;
 use App\Jobs\FetchAlbumGenres;
 use App\Models\AlbumList;
 use App\Models\AlbumListSlugHistory;
@@ -17,6 +18,7 @@ use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -161,6 +163,7 @@ class AlbumListController extends Controller
                 'type' => $albumList->type,
                 'imageUrl' => $albumList->imageUrl(),
                 'mode' => $albumList->mode->value,
+                'viewMode' => $albumList->view_mode?->value,
                 'showScores' => $albumList->showsScores(),
                 'autoAddReleaseYear' => $albumList->auto_add_release_year,
                 'isShared' => $albumList->isShared(),
@@ -205,6 +208,17 @@ class AlbumListController extends Controller
             'listSlug' => $albumList->slug,
             'release' => $this->resolveReleaseFilter($request, $albumList),
         ]));
+    }
+
+    /**
+     * Remember the view the owner last picked, which the share page opens with.
+     * Switching views is not an edit, so the list's updated time stays put.
+     */
+    public function updateView(UpdateAlbumListViewRequest $request, AlbumList $albumList): HttpResponse
+    {
+        AlbumList::withoutTimestamps(fn () => $albumList->update($request->validated()));
+
+        return response()->noContent();
     }
 
     /**

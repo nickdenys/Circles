@@ -82,7 +82,7 @@ test('a shared list carries its albums', function () {
     $list = AlbumList::factory()->create(['user_id' => $user->id, 'sort' => 'title', 'direction' => 'asc']);
 
     foreach (['Zebra', 'Apple'] as $position => $title) {
-        $album = Album::factory()->create(['title' => $title]);
+        $album = Album::factory()->create(['title' => $title, 'spotify_id' => "id{$title}", 'genres' => ['emo']]);
         $list->albums()->attach($album->id, ['position' => $position + 1]);
     }
 
@@ -91,6 +91,8 @@ test('a shared list carries its albums', function () {
     $this->get($list->shareUrl())
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->where('albums.data.0.title', 'Apple')
+            ->where('albums.data.0.genres', ['emo'])
+            ->where('albums.data.0.spotifyUrl', 'https://open.spotify.com/album/idApple')
             ->where('albums.data.1.title', 'Zebra')
             ->where('list.albumsCount', 2)
         );
@@ -113,7 +115,7 @@ test('a shared Reviewed list shows the owner scores', function () {
         ->assertInertia(fn (AssertableInertia $page) => $page->where('albums.data.0.rating', 4.5));
 });
 
-test('a shared custom list shows the owner scores only when it shows scores', function (bool $showScores, ?float $expected) {
+test('a shared custom list shows the owner scores and reviews only when it shows scores', function (bool $showScores, ?float $expectedRating, ?string $expectedReview) {
     $user = User::factory()->create();
     $list = AlbumList::factory()->create(['user_id' => $user->id, 'show_scores' => $showScores]);
     $album = Album::factory()->create();
@@ -122,6 +124,7 @@ test('a shared custom list shows the owner scores only when it shows scores', fu
         'user_id' => $user->id,
         'album_id' => $album->id,
         'rating' => 3.5,
+        'review' => 'Timeless',
     ]);
 
     $list->share();
@@ -129,11 +132,12 @@ test('a shared custom list shows the owner scores only when it shows scores', fu
     $this->get($list->shareUrl())
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->where('list.showScores', $showScores)
-            ->where('albums.data.0.rating', $expected)
+            ->where('albums.data.0.rating', $expectedRating)
+            ->where('albums.data.0.review', $expectedReview)
         );
 })->with([
-    'scores on' => [true, 3.5],
-    'scores off' => [false, null],
+    'scores on' => [true, 3.5, 'Timeless'],
+    'scores off' => [false, null, null],
 ]);
 
 test('an unshared list is a 404 on its share url', function () {
@@ -208,4 +212,40 @@ test('the share button and dialog are wired into the list detail page', function
     expect($component)
         ->toContain('id="share-list-button"')
         ->toContain('ShareListDialog');
+});
+
+test('a shared list opens with the view its owner last picked', function () {
+    $user = User::factory()->create();
+    $list = AlbumList::factory()->create(['user_id' => $user->id, 'updated_at' => now()->subWeek()]);
+    $list->share();
+    $updatedAt = $list->refresh()->updated_at;
+
+    $this->get($list->shareUrl())
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('list.viewMode', null));
+
+    $this->travel(1)->hours();
+    $this->actingAs($user)
+        ->patchJson(route('lists.view.update', $list->id), ['view_mode' => 'grid'])
+        ->assertNoContent();
+
+    expect($list->refresh()->updated_at->equalTo($updatedAt))->toBeTrue();
+
+    $this->get($list->shareUrl())
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('list.viewMode', 'grid'));
+    $this->get(route('lists.show', $list))
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('list.viewMode', 'grid'));
+});
+
+test('only the owner can set the view, and only to one that exists', function () {
+    $list = AlbumList::factory()->create(['view_mode' => 'list']);
+
+    $this->actingAs(User::factory()->create())
+        ->patchJson(route('lists.view.update', $list->id), ['view_mode' => 'grid'])
+        ->assertForbidden();
+
+    $this->actingAs($list->user)
+        ->patchJson(route('lists.view.update', $list->id), ['view_mode' => 'carousel'])
+        ->assertJsonValidationErrors('view_mode');
+
+    expect($list->refresh()->view_mode->value)->toBe('list');
 });

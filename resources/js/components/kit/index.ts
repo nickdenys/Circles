@@ -1,3 +1,4 @@
+export { AlbumGenres } from './AlbumGenres';
 export { Button } from './Button';
 export type { ButtonVariant, ButtonSize } from './Button';
 export { IconButton } from './IconButton';
@@ -16,3 +17,5 @@ export { TopBar } from './TopBar';
 export { MobileMenuProvider, useMobileMenu } from './MobileMenuContext';
 export type { MobileMenuContextValue } from './MobileMenuContext';
 export { PlaceholderCover } from './PlaceholderCover';
+export { ViewModeToggle } from './ViewModeToggle';
+export type { ViewMode } from './ViewModeToggle';

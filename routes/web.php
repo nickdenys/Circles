@@ -58,6 +58,7 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/lists/{albumList:id}/image', [AlbumListImageController::class, 'store'])->name('lists.image.store');
     Route::delete('/lists/{albumList:id}/image', [AlbumListImageController::class, 'destroy'])->name('lists.image.destroy');
     Route::patch('/lists/{albumList:id}/sort', [AlbumListController::class, 'updateSort'])->name('lists.sort.update');
+    Route::patch('/lists/{albumList:id}/view', [AlbumListController::class, 'updateView'])->name('lists.view.update');
     Route::put('/lists/{albumList:id}', [AlbumListController::class, 'update'])->name('lists.update');
     Route::delete('/lists/{albumList:id}', [AlbumListController::class, 'destroy'])->name('lists.destroy');
 
