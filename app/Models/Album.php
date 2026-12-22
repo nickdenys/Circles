@@ -27,6 +27,7 @@ class Album extends Model
         'release_date',
         'spotify_uri',
         'genres',
+        'has_manual_genres',
     ];
 
     /**
@@ -36,6 +37,7 @@ class Album extends Model
     {
         return [
             'genres' => 'array',
+            'has_manual_genres' => 'boolean',
         ];
     }
 

@@ -30,6 +30,9 @@ class MusicBrainzService
      * Get genres for an album from MusicBrainz.
      *
      * @return list<string>
+     *
+     * @throws \Illuminate\Http\Client\ConnectionException
+     * @throws \Illuminate\Http\Client\RequestException
      */
     public function getAlbumGenres(string $title, string $artist): array
     {
@@ -70,10 +73,6 @@ class MusicBrainzService
             'fmt' => 'json',
         ]);
 
-        if ($response->failed()) {
-            return null;
-        }
-
         return $response->json('release-groups.0.id');
     }
 
@@ -89,10 +88,6 @@ class MusicBrainzService
             'fmt' => 'json',
         ]);
 
-        if ($response->failed()) {
-            return [];
-        }
-
         return collect($response->json('genres', []))
             ->sortByDesc('count')
             ->pluck('name')
@@ -101,7 +96,7 @@ class MusicBrainzService
     }
 
     /**
-     * Make a rate-limited GET request to the MusicBrainz API.
+     * Make a rate-limited GET request to the MusicBrainz API, throwing when it fails.
      */
     private function get(string $endpoint, array $query = []): Response
     {
@@ -118,7 +113,7 @@ class MusicBrainzService
         return Http::withHeaders([
             'User-Agent' => config('app.name').'/1.0 (MusicBrainz genre lookup)',
             'Accept' => 'application/json',
-        ])->get(self::BASE_URL.$endpoint, $query);
+        ])->get(self::BASE_URL.$endpoint, $query)->throw();
     }
 
     /**

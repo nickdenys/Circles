@@ -50,6 +50,7 @@ test('clicking refresh updates album data from spotify', function () {
         'spotify_id' => 'abc123',
         'title' => 'Old Title',
         'artists' => 'Old Artist',
+        'genres' => ['emo'],
         'total_tracks' => 10,
     ]);
     $list->albums()->attach($album->id, ['position' => 1]);
@@ -76,6 +77,7 @@ test('clicking refresh updates album data from spotify', function () {
     expect($album->title)->toBe('Updated Title');
     expect($album->artists)->toBe('Updated Artist');
     expect($album->total_tracks)->toBe(15);
+    expect($album->genres)->toBe(['emo']);
 
     Queue::assertPushed(FetchAlbumGenres::class, function (FetchAlbumGenres $job) use ($album) {
         return $job->album->id === $album->id && $job->bypassCache === true;

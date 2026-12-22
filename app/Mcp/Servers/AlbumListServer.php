@@ -12,6 +12,7 @@ use App\Mcp\Tools\MoveAlbum;
 use App\Mcp\Tools\RemoveAlbumFromList;
 use App\Mcp\Tools\SearchAlbums;
 use App\Mcp\Tools\SearchTracks;
+use App\Mcp\Tools\SetAlbumGenres;
 use Laravel\Mcp\Server;
 use Laravel\Mcp\Server\Attributes\Version;
 use Laravel\Mcp\Server\Contracts\Transport;
@@ -30,6 +31,7 @@ class AlbumListServer extends Server
         RemoveAlbumFromList::class,
         SearchAlbums::class,
         SearchTracks::class,
+        SetAlbumGenres::class,
     ];
 
     protected array $resources = [
@@ -52,7 +54,7 @@ class AlbumListServer extends Server
         $this->name = (string) config('app.name');
 
         $this->instructions = sprintf(
-            '%s lets you manage album lists and create Spotify playlists. When searching for albums or tracks, always present the results to the user for confirmation before taking action. When no list is specified, default to the "Listen Later" list. You can search albums, view and create lists, add or remove albums from lists, move albums between lists, search for tracks, and create private Spotify playlists from confirmed track selections.',
+            '%s lets you manage album lists and create Spotify playlists. When searching for albums or tracks, always present the results to the user for confirmation before taking action. When no list is specified, default to the "Listen Later" list. You can search albums, view and create lists, add or remove albums from lists, move albums between lists, set album genres, search for tracks, and create private Spotify playlists from confirmed track selections.',
             $this->name,
         );
     }

@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -420,7 +421,7 @@ class AlbumListController extends Controller
                 $freshData = $spotify->getAlbum($album->spotify_id);
 
                 if ($freshData) {
-                    $album->update($freshData);
+                    $album->update(Arr::except($freshData, 'genres'));
                     FetchAlbumGenres::dispatch($album, bypassCache: true);
                 }
             }
