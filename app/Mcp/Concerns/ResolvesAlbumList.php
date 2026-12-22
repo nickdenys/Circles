@@ -13,7 +13,7 @@ trait ResolvesAlbumList
             return $user->albumLists()->where('type', 'system')->first();
         }
 
-        if (is_numeric($identifier)) {
+        if (ctype_digit($identifier)) {
             return $user->albumLists()->where('id', $identifier)->first();
         }
 
@@ -23,6 +23,6 @@ trait ResolvesAlbumList
             return $bySlug;
         }
 
-        return $user->albumLists()->whereRaw('LOWER(title) = ?', [strtolower($identifier)])->first();
+        return $user->albumLists()->whereRaw('LOWER(title) = LOWER(?)', [$identifier])->first();
     }
 }

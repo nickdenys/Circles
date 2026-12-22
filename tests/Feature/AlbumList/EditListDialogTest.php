@@ -138,7 +138,7 @@ test('the slug url has no route that answers a repeated PUT', function () {
             'title' => 'Original Title',
             'description' => 'New description',
         ])
-        ->assertNotFound();
+        ->assertMethodNotAllowed();
 });
 
 test('edit list dialog reports success and failure with a toast', function () {

@@ -33,8 +33,22 @@ class AppServiceProvider extends ServiceProvider
 
         Auth::setRememberDuration(60 * 24 * 30); // 30 days
 
+        $this->constrainNumericIds();
         $this->bindListSlug();
         $this->bindShareHash();
+    }
+
+    /**
+     * Postgres rejects a query that compares an id with text or an oversized
+     * number, so such URLs must not match a route in the first place.
+     */
+    private function constrainNumericIds(): void
+    {
+        Route::patterns([
+            'album' => '[0-9]{1,18}',
+            'albumList' => '[0-9]{1,18}',
+            'token' => '[0-9]{1,18}',
+        ]);
     }
 
     private function bindListSlug(): void

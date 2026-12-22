@@ -70,3 +70,13 @@ test('returns null when no list matches the identifier', function () {
 
     expect($result)->toBeNull();
 });
+
+test('finds a list by title when the title is a decimal or starts with an accented capital', function (string $title, string $identifier) {
+    $user = User::factory()->create();
+    $list = AlbumList::factory()->create(['user_id' => $user->id, 'title' => $title]);
+
+    expect($this->resolver->resolve($user, $identifier)?->id)->toBe($list->id);
+})->with([
+    'decimal' => ['4.5', '4.5'],
+    'accented' => ['Éthiopiques', 'Éthiopiques'],
+]);
