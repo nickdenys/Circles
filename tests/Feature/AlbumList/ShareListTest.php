@@ -98,7 +98,7 @@ test('a shared list carries its albums', function () {
         );
 });
 
-test('a shared Reviewed list shows the owner scores', function () {
+test('a shared Reviewed list shows the owner scores and reviews', function () {
     $user = User::factory()->create();
     $list = $user->reviewedList;
     $album = Album::factory()->create();
@@ -107,15 +107,19 @@ test('a shared Reviewed list shows the owner scores', function () {
         'user_id' => $user->id,
         'album_id' => $album->id,
         'rating' => 4.5,
+        'review' => 'Timeless',
     ]);
 
     $list->share();
 
     $this->get($list->shareUrl())
-        ->assertInertia(fn (AssertableInertia $page) => $page->where('albums.data.0.rating', 4.5));
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('albums.data.0.rating', 4.5)
+            ->where('albums.data.0.review', 'Timeless')
+        );
 });
 
-test('a shared custom list shows the owner scores and reviews only when it shows scores', function (bool $showScores, ?float $expectedRating, ?string $expectedReview) {
+test('a shared custom list shows the owner scores only when it shows scores, and never the reviews', function (bool $showScores, ?float $expectedRating) {
     $user = User::factory()->create();
     $list = AlbumList::factory()->create(['user_id' => $user->id, 'show_scores' => $showScores]);
     $album = Album::factory()->create();
@@ -133,11 +137,11 @@ test('a shared custom list shows the owner scores and reviews only when it shows
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->where('list.showScores', $showScores)
             ->where('albums.data.0.rating', $expectedRating)
-            ->where('albums.data.0.review', $expectedReview)
+            ->where('albums.data.0.review', null)
         );
 })->with([
-    'scores on' => [true, 3.5, 'Timeless'],
-    'scores off' => [false, null, null],
+    'scores on' => [true, 3.5],
+    'scores off' => [false, null],
 ]);
 
 test('an unshared list is a 404 on its share url', function () {

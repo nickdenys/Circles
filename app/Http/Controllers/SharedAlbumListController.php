@@ -62,7 +62,7 @@ class SharedAlbumListController extends Controller
                     'genres' => $album->genres ?? [],
                     'note' => $album->pivot->note,
                     'rating' => $reviews->get($album->id)?->rating,
-                    'review' => $reviews->get($album->id)?->review,
+                    'review' => $albumList->isReviewed() ? $reviews->get($album->id)?->review : null,
                 ]);
             }),
         ])->withViewData([
