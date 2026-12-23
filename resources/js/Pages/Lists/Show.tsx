@@ -1193,11 +1193,15 @@ function TableAlbumRow({
                 </div>
 
                 {/* Below the row rather than inside it, so the tags can run under the score and menu. */}
-                {!dense && album.genres.length > 0 && (
+                {album.genres.length > 0 && (
                     <AlbumGenres
                         genres={album.genres}
-                        wrap
-                        style={{ margin: `-3px 2px 12px ${draggable ? 126 : 98}px` }}
+                        wrap={!dense}
+                        style={{
+                            margin: dense
+                                ? `-4px 2px 9px ${draggable ? 112 : 84}px`
+                                : `-3px 2px 12px ${draggable ? 126 : 98}px`,
+                        }}
                     />
                 )}
 

@@ -537,8 +537,12 @@ function SharedAlbumRow({
                     </div>
                 </div>
 
-                {!dense && album.genres.length > 0 && (
-                    <AlbumGenres genres={album.genres} wrap style={{ margin: '-3px 2px 12px 98px' }} />
+                {album.genres.length > 0 && (
+                    <AlbumGenres
+                        genres={album.genres}
+                        wrap={!dense}
+                        style={{ margin: dense ? '-1px 2px 9px 84px' : '-3px 2px 12px 98px' }}
+                    />
                 )}
                 <AlbumText label="Review" text={album.review} indent={dense ? 84 : 98} />
                 <AlbumText label="Note" text={album.note} indent={dense ? 84 : 98} />
