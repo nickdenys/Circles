@@ -40,7 +40,7 @@ export default function CreateListDialog({ open, onOpenChange }: CreateListDialo
             .then(() => {
                 reset();
                 onOpenChange(false);
-                router.reload({ only: ['lists'] });
+                router.reload({ only: ['lists'], reset: ['lists'], data: { page: 1 } });
             })
             .catch((error: AxiosError<Record<string, unknown>>) => {
                 const data = error.response?.data;
