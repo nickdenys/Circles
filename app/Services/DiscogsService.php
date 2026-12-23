@@ -74,19 +74,18 @@ class DiscogsService
      */
     private function searchStyles(Album $album, string $type): array
     {
-        $artist = Str::before($album->artists, ',');
         $isAlbum = $album->album_type !== 'single';
         $year = substr((string) $album->release_date, 0, 4);
 
         $response = $this->get('/database/search', [
             'type' => $type,
-            'q' => $artist.' '.$this->withoutEdition($album->title),
+            'q' => $this->firstArtist($album).' '.$this->withoutEdition($album->title),
             'per_page' => 50,
         ]);
 
         $match = collect($response->json('results', []))
             ->filter(fn (array $result) => ! empty($result['style'])
-                && $this->isSameRecord($result['title'], $artist, $album->title))
+                && $this->isSameRecord($result['title'], $album))
             ->sortByDesc(fn (array $result) => [
                 in_array('Album', $result['format'] ?? [], true) === $isAlbum,
                 (string) ($result['year'] ?? '') === $year,
@@ -98,13 +97,45 @@ class DiscogsService
 
     /**
      * Whether a Discogs result title, such as "Adele (3) - 25", is by the artist and has the title.
+     *
+     * Discogs separates names in different languages with "=", such as
+     * "Utada Hikaru = 宇多田ヒカル* - First Love", and any of them may match.
      */
-    private function isSameRecord(string $resultTitle, string $artist, string $title): bool
+    private function isSameRecord(string $resultTitle, Album $album): bool
     {
         [$resultArtist, $resultName] = array_pad(explode(' - ', $resultTitle, 2), 2, '');
 
-        return $this->normalize($this->withoutEdition($resultName)) === $this->normalize($this->withoutEdition($title))
-            && str_contains('-'.$this->normalize($resultArtist).'-', '-'.$this->normalize($artist).'-');
+        $title = $this->normalize($this->withoutEdition($album->title));
+        $artists = [$this->normalize($album->artists), $this->normalize($this->firstArtist($album))];
+
+        return collect(explode(' = ', $resultName))
+            ->contains(fn (string $name) => $this->normalize($this->withoutEdition($name)) === $title)
+            && array_intersect($this->creditedNames($resultArtist), $artists) !== [];
+    }
+
+    /**
+     * Get the full artist credit of a Discogs result and each artist in it, normalized.
+     *
+     * Only whole names count, so that "James Taylor" is not taken for "James".
+     *
+     * @return list<string>
+     */
+    private function creditedNames(string $credit): array
+    {
+        $credit = preg_replace('/\s\(\d+\)|\*/', '', $credit);
+
+        return collect(explode(' = ', $credit))
+            ->flatMap(fn (string $name) => [$name, ...preg_split('~,\s|\s(?:/|&|\+|and|feat\.?|featuring|with)\s~iu', $name)])
+            ->map($this->normalize(...))
+            ->all();
+    }
+
+    /**
+     * Get the first artist of an album. Names such as "10,000 Maniacs" have a comma without a space.
+     */
+    private function firstArtist(Album $album): string
+    {
+        return Str::before($album->artists, ', ');
     }
 
     /**
@@ -117,10 +148,14 @@ class DiscogsService
 
     /**
      * Ignore case, accents and punctuation, except in text that has nothing else, such as "( )".
+     *
+     * Letters without a Latin spelling, such as Japanese ones, are kept as they are.
      */
     private function normalize(string $value): string
     {
-        return Str::slug($value) ?: Str::lower(Str::squish($value));
+        $latin = preg_replace_callback('/\p{L}/u', fn (array $letter) => Str::ascii($letter[0]) ?: $letter[0], $value);
+
+        return Str::slug(preg_replace('/\s[&+]\s/', ' and ', $latin), language: null) ?: Str::lower(Str::squish($value));
     }
 
     /**

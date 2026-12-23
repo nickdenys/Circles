@@ -29,7 +29,8 @@ class FetchAlbumGenres implements ShouldQueue
      * Execute the job.
      *
      * A failed lookup releases the job instead of throwing, so that adding an
-     * album still succeeds when the queue runs synchronously.
+     * album still succeeds when the queue runs synchronously. A lookup without
+     * a match keeps the current genres.
      */
     public function handle(): void
     {
@@ -53,7 +54,7 @@ class FetchAlbumGenres implements ShouldQueue
             return;
         }
 
-        if ($this->album->refresh()->has_manual_genres) {
+        if ($genres === [] || $this->album->refresh()->has_manual_genres) {
             return;
         }
 

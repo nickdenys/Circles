@@ -31,11 +31,13 @@ class RefreshAlbum implements ShouldBeUnique, ShouldQueue
     ) {}
 
     /**
-     * An album that is already waiting for a refresh is not queued again.
+     * An album that is already waiting for a refresh by the same user is not queued again.
+     *
+     * Other users get their own job, because each job depends on its user's Spotify connection.
      */
     public function uniqueId(): string
     {
-        return (string) $this->album->id;
+        return $this->album->id.':'.$this->user->id;
     }
 
     /**

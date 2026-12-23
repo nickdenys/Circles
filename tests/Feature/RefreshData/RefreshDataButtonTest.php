@@ -279,6 +279,21 @@ test('refresh queues a job per album instead of calling spotify during the reque
     Queue::assertPushed(RefreshAlbum::class, 3);
 });
 
+test('an album waiting for a refresh by another user is still queued', function () {
+    Queue::fake();
+
+    $album = Album::factory()->create();
+
+    foreach (User::factory()->count(2)->create() as $user) {
+        $list = AlbumList::factory()->create(['user_id' => $user->id]);
+        $list->albums()->attach($album, ['position' => 1]);
+
+        $this->actingAs($user)->post(route('lists.refresh', $list));
+    }
+
+    Queue::assertPushed(RefreshAlbum::class, 2);
+});
+
 test('refresh asks for a reconnect and queues nothing when spotify is disconnected', function () {
     Queue::fake();
 
