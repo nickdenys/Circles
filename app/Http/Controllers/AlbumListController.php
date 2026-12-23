@@ -8,18 +8,19 @@ use App\Http\Requests\StoreAlbumListRequest;
 use App\Http\Requests\UpdateAlbumListRequest;
 use App\Http\Requests\UpdateAlbumListSortRequest;
 use App\Http\Requests\UpdateAlbumListViewRequest;
-use App\Jobs\FetchAlbumGenres;
+use App\Jobs\RefreshAlbum;
 use App\Models\AlbumList;
 use App\Models\AlbumListSlugHistory;
 use App\Models\AlbumReview;
 use App\Services\SpotifyService;
 use App\Support\AlbumListSlugger;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
-use Illuminate\Support\Arr;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -86,7 +87,7 @@ class AlbumListController extends Controller
             return null;
         }
 
-        $carbon = \Carbon\Carbon::instance($timestamp);
+        $carbon = Carbon::instance($timestamp);
         $now = now();
         $minutes = (int) abs($carbon->diffInMinutes($now));
 
@@ -224,8 +225,8 @@ class AlbumListController extends Controller
     /**
      * Load the user's reviews keyed by album id for the given album ids, but only when the list shows scores.
      *
-     * @param  \Illuminate\Support\Collection<int, int>  $albumIds
-     * @return \Illuminate\Database\Eloquent\Collection<int, \App\Models\AlbumReview>
+     * @param  Collection<int, int>  $albumIds
+     * @return EloquentCollection<int, AlbumReview>
      */
     private function reviewsFor(Request $request, AlbumList $albumList, $albumIds)
     {
@@ -243,7 +244,7 @@ class AlbumListController extends Controller
     /**
      * Build the rating/review payload fragment for an album row.
      *
-     * @param  \Illuminate\Database\Eloquent\Collection<int, \App\Models\AlbumReview>  $reviews
+     * @param  EloquentCollection<int, AlbumReview>  $reviews
      * @return array<string, float|string|null>
      */
     private function reviewPayloadFor(AlbumList $albumList, $reviews, int $albumId): array
@@ -420,7 +421,9 @@ class AlbumListController extends Controller
     }
 
     /**
-     * Refresh album data from external APIs for the given list.
+     * Queue a refresh of the album data from external APIs for the given list.
+     *
+     * The Spotify connection is checked first, because a job cannot ask the user to reconnect.
      */
     public function refresh(Request $request, AlbumList $albumList): RedirectResponse
     {
@@ -429,15 +432,10 @@ class AlbumListController extends Controller
         $albums = $albumList->albums()->get();
 
         if ($albums->isNotEmpty()) {
-            $spotify = (new SpotifyService($request->user()))->bypassCache();
+            (new SpotifyService($request->user()))->refreshTokenIfExpired();
 
             foreach ($albums as $album) {
-                $freshData = $spotify->getAlbum($album->spotify_id);
-
-                if ($freshData) {
-                    $album->update(Arr::except($freshData, 'genres'));
-                    FetchAlbumGenres::dispatch($album, bypassCache: true);
-                }
+                RefreshAlbum::dispatch($album, $request->user());
             }
         }
 

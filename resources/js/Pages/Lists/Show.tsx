@@ -1,5 +1,6 @@
 import { Head, InfiniteScroll, router } from '@inertiajs/react';
 import axios from 'axios';
+import { toast } from 'sonner';
 import {
     closestCenter,
     DndContext,
@@ -1612,6 +1613,15 @@ export default function Show({ list, albums, sort, direction, release, currentYe
     function handleRefresh() {
         router.post(`/lists/${list.id}/refresh`, {}, {
             onStart: () => setRefreshing(true),
+            onSuccess: ({ props }) => {
+                const { error } = props.flash as { error: string | null };
+
+                if (error) {
+                    toast.error(error);
+                } else if (albumCount > 0) {
+                    toast.success('Refreshing in the background. Reload the page in a few minutes to see the changes.');
+                }
+            },
             onFinish: () => setRefreshing(false),
         });
     }

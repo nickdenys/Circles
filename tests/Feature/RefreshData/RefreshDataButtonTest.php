@@ -1,6 +1,7 @@
 <?php
 
 use App\Jobs\FetchAlbumGenres;
+use App\Jobs\RefreshAlbum;
 use App\Models\Album;
 use App\Models\AlbumList;
 use App\Models\User;
@@ -41,7 +42,7 @@ test('refresh button has a loading state with spinner', function () {
 });
 
 test('clicking refresh updates album data from spotify', function () {
-    Queue::fake();
+    Queue::fake([FetchAlbumGenres::class]);
 
     $user = User::factory()->create();
     $list = AlbumList::factory()->create(['user_id' => $user->id]);
@@ -85,7 +86,7 @@ test('clicking refresh updates album data from spotify', function () {
 });
 
 test('refresh bypasses spotify cache', function () {
-    Queue::fake();
+    Queue::fake([FetchAlbumGenres::class]);
 
     $user = User::factory()->create();
     $list = AlbumList::factory()->create(['user_id' => $user->id]);
@@ -177,7 +178,7 @@ test('unauthenticated users cannot refresh a list', function () {
 });
 
 test('refresh updates multiple albums in the list', function () {
-    Queue::fake();
+    Queue::fake([FetchAlbumGenres::class]);
 
     $user = User::factory()->create();
     $list = AlbumList::factory()->create(['user_id' => $user->id]);
@@ -226,7 +227,7 @@ test('refresh updates multiple albums in the list', function () {
 });
 
 test('refresh dispatches genre job with cache bypass', function () {
-    Queue::fake();
+    Queue::fake([FetchAlbumGenres::class]);
 
     $user = User::factory()->create();
     $list = AlbumList::factory()->create(['user_id' => $user->id]);
@@ -261,3 +262,65 @@ test('refresh button uses router.post to the refresh route', function () {
 
     expect($component)->toContain('/lists/${list.id}/refresh');
 });
+
+test('refresh queues a job per album instead of calling spotify during the request', function () {
+    Queue::fake();
+    Http::fake();
+
+    $user = User::factory()->create();
+    $list = AlbumList::factory()->create(['user_id' => $user->id]);
+    $albums = Album::factory()->count(3)->create();
+    $list->albums()->attach($albums->mapWithKeys(fn (Album $album, int $index) => [$album->id => ['position' => $index + 1]]));
+
+    $this->actingAs($user)->post(route('lists.refresh', $list))->assertRedirect(route('lists.show', $list));
+    $this->actingAs($user)->post(route('lists.refresh', $list));
+
+    Http::assertNothingSent();
+    Queue::assertPushed(RefreshAlbum::class, 3);
+});
+
+test('refresh asks for a reconnect and queues nothing when spotify is disconnected', function () {
+    Queue::fake();
+
+    $user = User::factory()->disconnectedFromSpotify()->create();
+    $list = AlbumList::factory()->create(['user_id' => $user->id]);
+    $list->albums()->attach(Album::factory()->create(), ['position' => 1]);
+
+    $this->actingAs($user)
+        ->post(route('lists.refresh', $list))
+        ->assertRedirect(route('spotify.reconnect'));
+
+    Queue::assertNothingPushed();
+});
+
+test('refresh shows an error and queues nothing when spotify is unavailable', function () {
+    Queue::fake();
+    Http::fake(['accounts.spotify.com/*' => Http::response([], 503)]);
+
+    $user = User::factory()->withExpiredToken()->create();
+    $list = AlbumList::factory()->create(['user_id' => $user->id]);
+    $list->albums()->attach(Album::factory()->create(), ['position' => 1]);
+
+    $this->actingAs($user)
+        ->post(route('lists.refresh', $list))
+        ->assertSessionHas('error');
+
+    Queue::assertNothingPushed();
+});
+
+test('a failed album refresh is retried and then given up on', function (int $attempt, ?int $delay) {
+    Http::fake(['api.spotify.com/*' => Http::response([], 429)]);
+
+    $album = Album::factory()->create(['title' => 'Original Title']);
+
+    $job = (new RefreshAlbum($album, User::factory()->create()))->withFakeQueueInteractions();
+    $job->job->attempts = $attempt;
+    $job->handle();
+
+    $delay === null ? $job->assertNotReleased() : $job->assertReleased($delay);
+    expect($album->refresh()->title)->toBe('Original Title');
+})->with([
+    'first attempt' => [1, 60],
+    'second attempt' => [2, 300],
+    'last attempt' => [3, null],
+]);

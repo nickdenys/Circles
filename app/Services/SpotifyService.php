@@ -258,8 +258,11 @@ class SpotifyService
 
     /**
      * Refresh the Spotify access token if it has expired.
+     *
+     * @throws SpotifyAuthExpired
+     * @throws SpotifyUnavailable
      */
-    private function refreshTokenIfExpired(): void
+    public function refreshTokenIfExpired(): void
     {
         if (! $this->user->isConnectedToSpotify()) {
             throw new SpotifyAuthExpired;
