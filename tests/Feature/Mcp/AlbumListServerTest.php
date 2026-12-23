@@ -1,9 +1,10 @@
 <?php
 
 use App\Mcp\Servers\AlbumListServer;
+use Laravel\Mcp\Server\ServerContext;
 use Laravel\Mcp\Server\Transport\FakeTransporter;
 
-function albumListServerContext(): Laravel\Mcp\Server\ServerContext
+function albumListServerContext(): ServerContext
 {
     return (new AlbumListServer(new FakeTransporter))->createContext();
 }
@@ -11,7 +12,7 @@ function albumListServerContext(): Laravel\Mcp\Server\ServerContext
 test('the mcp server takes its name from the configured application name', function () {
     config()->set('app.name', 'Test App Name');
 
-    expect(albumListServerContext()->serverName)->toBe('Test App Name');
+    expect(albumListServerContext()->implementation->name)->toBe('Test App Name');
 });
 
 test('the mcp server instructions name the configured application', function () {
