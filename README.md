@@ -37,8 +37,8 @@ composer run setup
 composer run dev
 ```
 
-That installs everything, prepares the database, and starts the app. Copy your Spotify client ID and secret into `.env`, then sign in with Spotify to get going. Access is limited to the accounts you list in `SIGNUP_ALLOWLIST`, so the app stays yours.
+That installs everything, prepares the database, and starts the app. Copy your Spotify client ID and secret into `.env`, then sign in with Spotify to get going. Album genres come from Discogs, so add a [personal access token](https://www.discogs.com/settings/developers) as `DISCOGS_TOKEN`. Access is limited to the accounts you list in `SIGNUP_ALLOWLIST`, so the app stays yours.
 
 ## Under the hood
 
-Laravel 12 and React 19 (joined by Inertia), styled with Tailwind CSS, talking to the Spotify Web API.
+Laravel 12 and React 19 (joined by Inertia), styled with Tailwind CSS, talking to the Spotify Web API and the Discogs API.

@@ -3,7 +3,7 @@
 namespace App\Jobs;
 
 use App\Models\Album;
-use App\Services\MusicBrainzService;
+use App\Services\DiscogsService;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Http\Client\ConnectionException;
@@ -37,16 +37,14 @@ class FetchAlbumGenres implements ShouldQueue
             return;
         }
 
-        $artist = str($this->album->artists)->before(',')->trim()->toString();
-
-        $musicBrainz = new MusicBrainzService;
+        $discogs = new DiscogsService;
 
         if ($this->bypassCache) {
-            $musicBrainz->bypassCache();
+            $discogs->bypassCache();
         }
 
         try {
-            $genres = $musicBrainz->getAlbumGenres($this->album->title, $artist);
+            $genres = $discogs->getAlbumStyles($this->album);
         } catch (ConnectionException|RequestException $exception) {
             $delay = self::RETRY_DELAYS[$this->attempts() - 1] ?? null;
 

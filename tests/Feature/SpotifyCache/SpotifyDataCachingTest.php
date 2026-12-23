@@ -37,12 +37,6 @@ function fakeSpotifyAlbum(array $overrides = []): void
 
     Http::fake([
         'api.spotify.com/v1/albums/*' => Http::response($album),
-        'musicbrainz.org/ws/2/release-group?*' => Http::response([
-            'release-groups' => [['id' => 'mb-test-id']],
-        ]),
-        'musicbrainz.org/ws/2/release-group/mb-test-id*' => Http::response([
-            'genres' => [['name' => 'latin pop', 'count' => 5]],
-        ]),
     ]);
 }
 
@@ -159,7 +153,6 @@ test('cached album data is used for subsequent requests', function () {
             'uri' => 'spotify:album:4aawyAB9vmqN3uQ7FjRGTy',
             'tracks' => ['items' => []],
         ]),
-        'musicbrainz.org/*' => Http::response(['release-groups' => []]),
     ]);
 
     $cached = $spotify->getAlbum('4aawyAB9vmqN3uQ7FjRGTy');
@@ -236,12 +229,6 @@ test('bypass cache forces fresh album api call', function () {
                 'tracks' => ['items' => [['duration_ms' => 200000]]],
             ]);
         },
-        'musicbrainz.org/ws/2/release-group?*' => Http::response([
-            'release-groups' => [['id' => 'mb-test-id']],
-        ]),
-        'musicbrainz.org/ws/2/release-group/mb-test-id*' => Http::response([
-            'genres' => [['name' => 'latin pop', 'count' => 5]],
-        ]),
     ]);
 
     $spotify = new SpotifyService($user);
