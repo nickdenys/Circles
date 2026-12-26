@@ -79,10 +79,17 @@ class SpotifyService
     /**
      * Get a single album from Spotify by its ID.
      *
+     * The ID becomes part of the request path, so anything but letters and
+     * digits, such as "../me", counts as an album that does not exist.
+     *
      * @return array{spotify_id: string, title: string, artists: string, cover_url: string|null, runtime_ms: int, album_type: string, total_tracks: int, release_date: string, spotify_uri: string, genres: list<string>}|null
      */
     public function getAlbum(string $spotifyId): ?array
     {
+        if (! ctype_alnum($spotifyId)) {
+            return null;
+        }
+
         $cacheKey = 'spotify_album:'.$spotifyId;
 
         if ($this->shouldBypassCache) {

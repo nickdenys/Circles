@@ -332,6 +332,7 @@ test('a failed album refresh is retried and then given up on', function (int $at
     $job->job->attempts = $attempt;
     $job->handle();
 
+    Http::assertSentCount(1);
     $delay === null ? $job->assertNotReleased() : $job->assertReleased($delay);
     expect($album->refresh()->title)->toBe('Original Title');
 })->with([

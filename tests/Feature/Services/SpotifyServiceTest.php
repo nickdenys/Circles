@@ -13,7 +13,7 @@ test('an invalid_grant refresh discards the stored tokens and raises SpotifyAuth
         'accounts.spotify.com/api/token' => Http::response(['error' => 'invalid_grant'], 400),
     ]);
 
-    expect(fn () => (new SpotifyService($user))->getAlbum('does-not-matter'))
+    expect(fn () => (new SpotifyService($user))->getAlbum('doesNotMatter'))
         ->toThrow(SpotifyAuthExpired::class);
 
     expect($user->fresh())
@@ -30,7 +30,7 @@ test('a transient refresh failure raises SpotifyUnavailable and keeps the tokens
         'accounts.spotify.com/api/token' => Http::response(['error' => 'server_error'], 500),
     ]);
 
-    expect(fn () => (new SpotifyService($user))->getAlbum('does-not-matter'))
+    expect(fn () => (new SpotifyService($user))->getAlbum('doesNotMatter'))
         ->toThrow(SpotifyUnavailable::class);
 
     expect($user->fresh())
@@ -42,7 +42,7 @@ test('a disconnected user fails fast without contacting Spotify', function () {
 
     Http::fake();
 
-    expect(fn () => (new SpotifyService($user))->getAlbum('does-not-matter'))
+    expect(fn () => (new SpotifyService($user))->getAlbum('doesNotMatter'))
         ->toThrow(SpotifyAuthExpired::class);
 
     Http::assertNothingSent();

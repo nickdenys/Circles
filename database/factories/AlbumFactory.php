@@ -2,10 +2,11 @@
 
 namespace Database\Factories;
 
+use App\Models\Album;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\Album>
+ * @extends Factory<Album>
  */
 class AlbumFactory extends Factory
 {
@@ -17,7 +18,7 @@ class AlbumFactory extends Factory
     public function definition(): array
     {
         return [
-            'spotify_id' => fake()->unique()->uuid(),
+            'spotify_id' => fake()->unique()->regexify('[a-zA-Z0-9]{22}'),
             'title' => fake()->words(3, true),
             'artists' => fake()->name(),
             'cover_url' => fake()->imageUrl(300, 300),

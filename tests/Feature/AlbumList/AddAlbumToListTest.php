@@ -222,7 +222,7 @@ test('returns 404 when spotify album is not found', function () {
 
     $this->actingAs($user)
         ->postJson(route('lists.albums.store', $list), [
-            'spotify_id' => 'nonexistent-album',
+            'spotify_id' => 'nonexistentAlbum',
         ])
         ->assertNotFound()
         ->assertJsonPath('message', 'Album not found on Spotify.');
@@ -259,3 +259,17 @@ test('empty state is shown when list has no albums', function () {
     $component = file_get_contents(resource_path('js/Pages/Lists/Show.tsx'));
     expect($component)->toContain('No albums yet. Click "Add an Album" to get started.');
 });
+
+test('an id that would change the spotify request path is rejected without contacting spotify', function (string $spotifyId) {
+    Http::fake();
+
+    $user = User::factory()->create();
+    $list = AlbumList::factory()->create(['user_id' => $user->id]);
+
+    $this->actingAs($user)
+        ->postJson(route('lists.albums.store', $list), ['spotify_id' => $spotifyId])
+        ->assertNotFound()
+        ->assertJsonPath('message', 'Album not found on Spotify.');
+
+    Http::assertNothingSent();
+})->with(['../me/playlists', '4aawyAB9vmqN3uQ7FjRGTy/tracks', '4aawyAB9vmqN3uQ7FjRGTy?market=US']);
