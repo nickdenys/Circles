@@ -34,10 +34,6 @@ class FetchAlbumGenres implements ShouldQueue
      */
     public function handle(): void
     {
-        if ($this->album->refresh()->has_manual_genres) {
-            return;
-        }
-
         $discogs = new DiscogsService;
 
         if ($this->bypassCache) {
@@ -54,7 +50,7 @@ class FetchAlbumGenres implements ShouldQueue
             return;
         }
 
-        if ($genres === [] || $this->album->refresh()->has_manual_genres) {
+        if ($genres === []) {
             return;
         }
 

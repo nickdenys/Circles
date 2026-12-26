@@ -59,7 +59,7 @@ class SharedAlbumListController extends Controller
                     'totalTracks' => $album->total_tracks,
                     'releaseDate' => $album->release_date,
                     'spotifyUrl' => 'https://open.spotify.com/album/'.$album->spotify_id,
-                    'genres' => $album->genres ?? [],
+                    'genres' => $album->genresFor($albumList->user_id),
                     'note' => $album->pivot->note,
                     'rating' => $reviews->get($album->id)?->rating,
                     'review' => $albumList->isReviewed() ? $reviews->get($album->id)?->review : null,
