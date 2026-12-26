@@ -23,7 +23,7 @@ class CreatePlaylist extends Tool
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'description' => ['sometimes', 'string', 'max:300'],
-            'track_uris' => ['required', 'array', 'min:1'],
+            'track_uris' => ['required', 'array', 'min:1', 'max:1000'],
             'track_uris.*' => ['required', 'string', 'regex:/^spotify:track:[a-zA-Z0-9]+$/'],
         ]);
 
@@ -53,7 +53,7 @@ class CreatePlaylist extends Tool
     /**
      * Get the tool's input schema.
      *
-     * @return array<string, \Illuminate\Contracts\JsonSchema\JsonSchema>
+     * @return array<string, JsonSchema>
      */
     public function schema(JsonSchema $schema): array
     {
@@ -64,7 +64,8 @@ class CreatePlaylist extends Tool
             'description' => $schema->string()
                 ->description('Optional description for the playlist'),
             'track_uris' => $schema->array()
-                ->description('List of Spotify track URIs (e.g. "spotify:track:4iV5W9uYEdYUVa79Axb7Rh")')
+                ->max(1000)
+                ->description('List of up to 1000 Spotify track URIs (e.g. "spotify:track:4iV5W9uYEdYUVa79Axb7Rh")')
                 ->required(),
         ];
     }

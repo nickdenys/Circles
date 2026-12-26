@@ -35,6 +35,10 @@ class MoveAlbum extends Tool
             return Response::error('Source list not found.');
         }
 
+        if ($fromList->isReviewed()) {
+            return Response::error('Cannot move from the Reviewed list. It is managed by the rating workflow.');
+        }
+
         $toList = $this->resolveList($user, $validated['to_list']);
 
         if (! $toList) {
@@ -79,7 +83,7 @@ class MoveAlbum extends Tool
     /**
      * Get the tool's input schema.
      *
-     * @return array<string, \Illuminate\Contracts\JsonSchema\JsonSchema>
+     * @return array<string, JsonSchema>
      */
     public function schema(JsonSchema $schema): array
     {

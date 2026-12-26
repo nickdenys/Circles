@@ -23,7 +23,7 @@ class SearchTracks extends Tool
     public function handle(Request $request): Response
     {
         $validated = $request->validate([
-            'queries' => ['required', 'array', 'min:1'],
+            'queries' => ['required', 'array', 'min:1', 'max:20'],
             'queries.*' => ['required', 'string'],
             'limit' => ['sometimes', 'integer', 'min:1', 'max:10'],
         ]);
@@ -85,13 +85,14 @@ class SearchTracks extends Tool
     /**
      * Get the tool's input schema.
      *
-     * @return array<string, \Illuminate\Contracts\JsonSchema\JsonSchema>
+     * @return array<string, JsonSchema>
      */
     public function schema(JsonSchema $schema): array
     {
         return [
             'queries' => $schema->array()
-                ->description('List of track queries. Each can be a track name, "Artist - Track", or a Spotify track URI/URL.')
+                ->max(20)
+                ->description('List of up to 20 track queries. Each can be a track name, "Artist - Track", or a Spotify track URI/URL.')
                 ->required(),
             'limit' => $schema->integer()
                 ->description('Maximum results per query (default: 3)'),

@@ -31,3 +31,11 @@ test('it rejects deletion of system list', function () {
         ->tool(DeleteList::class, ['list' => 'Listen Later'])
         ->assertHasErrors(['System lists cannot be deleted.']);
 });
+
+test('it rejects deletion of the Reviewed list', function () {
+    AlbumListServer::actingAs($this->user)
+        ->tool(DeleteList::class, ['list' => 'Reviewed'])
+        ->assertHasErrors(['System lists cannot be deleted.']);
+
+    expect($this->user->reviewedList()->exists())->toBeTrue();
+});

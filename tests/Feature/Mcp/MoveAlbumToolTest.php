@@ -100,3 +100,19 @@ test('it prevents duplicate in destination list', function () {
         ])
         ->assertHasErrors(['already exists']);
 });
+
+test('it cannot move an album out of the Reviewed list', function () {
+    $album = Album::factory()->create(['spotify_id' => 'reviewedAlbum']);
+    $reviewedList = $this->user->reviewedList()->first();
+    $reviewedList->albums()->attach($album->id, ['position' => 1]);
+
+    AlbumListServer::actingAs($this->user)
+        ->tool(MoveAlbum::class, [
+            'spotify_id' => 'reviewedAlbum',
+            'from_list' => 'Reviewed',
+            'to_list' => 'Listen Later',
+        ])
+        ->assertHasErrors(['Cannot move from the Reviewed list.']);
+
+    expect($reviewedList->albums()->where('album_id', $album->id)->exists())->toBeTrue();
+});

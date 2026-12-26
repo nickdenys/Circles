@@ -104,3 +104,21 @@ test('it respects custom limit', function () {
         ->assertOk()
         ->assertSee('Track 1');
 });
+
+test('it searches at most 20 queries per call', function () {
+    Http::fake(['api.spotify.com/v1/search*' => Http::response(['tracks' => ['items' => []]])]);
+
+    $queries = array_map(fn (int $number) => "track {$number}", range(1, 21));
+
+    AlbumListServer::actingAs($this->user)
+        ->tool(SearchTracks::class, ['queries' => $queries])
+        ->assertHasErrors(['queries']);
+
+    Http::assertNothingSent();
+
+    AlbumListServer::actingAs($this->user)
+        ->tool(SearchTracks::class, ['queries' => array_slice($queries, 0, 20)])
+        ->assertOk();
+
+    Http::assertSentCount(20);
+});
