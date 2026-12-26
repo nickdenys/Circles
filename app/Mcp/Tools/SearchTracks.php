@@ -24,7 +24,7 @@ class SearchTracks extends Tool
     {
         $validated = $request->validate([
             'queries' => ['required', 'array', 'min:1', 'max:20'],
-            'queries.*' => ['required', 'string'],
+            'queries.*' => ['required', 'string', 'max:255'],
             'limit' => ['sometimes', 'integer', 'min:1', 'max:10'],
         ]);
 
@@ -91,6 +91,7 @@ class SearchTracks extends Tool
     {
         return [
             'queries' => $schema->array()
+                ->items($schema->string()->max(255))
                 ->max(20)
                 ->description('List of up to 20 track queries. Each can be a track name, "Artist - Track", or a Spotify track URI/URL.')
                 ->required(),

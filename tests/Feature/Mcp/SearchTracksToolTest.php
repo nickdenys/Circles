@@ -122,3 +122,17 @@ test('it searches at most 20 queries per call', function () {
 
     Http::assertSentCount(20);
 });
+
+test('it rejects a query longer than 255 characters', function () {
+    Http::fake(['api.spotify.com/v1/search*' => Http::response(['tracks' => ['items' => []]])]);
+
+    AlbumListServer::actingAs($this->user)
+        ->tool(SearchTracks::class, ['queries' => ['fine', str_repeat('a', 256)]])
+        ->assertHasErrors(['queries.1']);
+
+    Http::assertNothingSent();
+
+    AlbumListServer::actingAs($this->user)
+        ->tool(SearchTracks::class, ['queries' => [str_repeat('a', 255)]])
+        ->assertOk();
+});
