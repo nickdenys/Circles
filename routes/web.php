@@ -55,6 +55,7 @@ Route::middleware(['auth', EnsureUserIsAllowlisted::class])->group(function (): 
         ->name('lists.show');
     Route::post('/lists/{albumList:id}/refresh', [AlbumListController::class, 'refresh'])->name('lists.refresh');
     Route::post('/lists/{albumList:id}/share', [AlbumListShareController::class, 'store'])->name('lists.share.store');
+    Route::put('/lists/{albumList:id}/share', [AlbumListShareController::class, 'update'])->name('lists.share.update');
     Route::delete('/lists/{albumList:id}/share', [AlbumListShareController::class, 'destroy'])->name('lists.share.destroy');
     Route::post('/lists/{albumList:id}/image', [AlbumListImageController::class, 'store'])->name('lists.image.store');
     Route::delete('/lists/{albumList:id}/image', [AlbumListImageController::class, 'destroy'])->name('lists.image.destroy');

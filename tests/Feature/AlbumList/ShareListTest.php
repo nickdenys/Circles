@@ -52,6 +52,44 @@ test('unsharing keeps the hash so the same link comes back on a re-share', funct
         ->and($list->share_hash)->toBe($hash);
 });
 
+test('replacing the share link gives a new one and ends the old one', function () {
+    $user = User::factory()->create();
+    $list = AlbumList::factory()->create(['user_id' => $user->id]);
+    $list->share();
+    $oldUrl = $list->shareUrl();
+
+    $this->actingAs($user)
+        ->put(route('lists.share.update', $list->id))
+        ->assertRedirect();
+
+    $this->get($oldUrl)->assertNotFound();
+    $this->get($list->refresh()->shareUrl())->assertSuccessful();
+
+    $list->unshare();
+    $list->share();
+    $this->get($oldUrl)->assertNotFound();
+});
+
+test('replacing the link of a list that is not shared does not share it', function () {
+    $user = User::factory()->create();
+    $list = AlbumList::factory()->create(['user_id' => $user->id]);
+
+    $this->actingAs($user)->put(route('lists.share.update', $list->id))->assertRedirect();
+
+    $this->get($list->refresh()->shareUrl())->assertNotFound();
+});
+
+test('a user cannot replace the share link of someone else\'s list', function () {
+    $list = AlbumList::factory()->create();
+    $list->share();
+
+    $this->actingAs(User::factory()->create())
+        ->put(route('lists.share.update', $list->id))
+        ->assertForbidden();
+
+    $this->get($list->shareUrl())->assertSuccessful();
+});
+
 test('a user cannot share someone else\'s list', function () {
     $owner = User::factory()->create();
     $other = User::factory()->create();

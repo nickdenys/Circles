@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\AlbumListMode;
 use App\Enums\AlbumListView;
+use Database\Factories\AlbumListFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -15,7 +16,7 @@ use Illuminate\Support\Str;
 
 class AlbumList extends Model
 {
-    /** @use HasFactory<\Database\Factories\AlbumListFactory> */
+    /** @use HasFactory<AlbumListFactory> */
     use HasFactory;
 
     public const LISTEN_LATER_DESCRIPTION = 'The on-deck pile — albums flagged for a proper first listen, nothing rated yet.';
@@ -130,7 +131,7 @@ class AlbumList extends Model
     /**
      * Open the list up to anyone holding its share link.
      *
-     * The hash is minted once and kept for the lifetime of the list, so a link
+     * The hash is minted once and kept until the owner replaces it, so a link
      * that has been handed out keeps working even if sharing is switched off
      * and on again.
      */
@@ -140,6 +141,14 @@ class AlbumList extends Model
             'share_hash' => $this->share_hash ?? Str::random(32),
             'shared_at' => $this->shared_at ?? now(),
         ])->save();
+    }
+
+    /**
+     * Give the list a new share link. The old one stops working for good.
+     */
+    public function replaceShareLink(): void
+    {
+        $this->forceFill(['share_hash' => Str::random(32)])->save();
     }
 
     /**

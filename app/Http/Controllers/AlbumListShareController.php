@@ -19,6 +19,16 @@ class AlbumListShareController extends Controller
     }
 
     /**
+     * Replace the share link, so that the old one stops working.
+     */
+    public function update(ShareAlbumListRequest $request, AlbumList $albumList): RedirectResponse
+    {
+        $albumList->replaceShareLink();
+
+        return back();
+    }
+
+    /**
      * Withdraw the list from public view. The link keeps its hash, so sharing
      * again later hands out the same URL.
      */

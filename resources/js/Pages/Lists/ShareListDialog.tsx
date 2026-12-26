@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react';
 import axios from 'axios';
-import { Check, Copy, Globe, Link2, Loader2, Lock } from 'lucide-react';
+import { Check, Copy, Globe, Link2, Loader2, Lock, RefreshCw } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
@@ -29,6 +29,7 @@ export default function ShareListDialog({
     const [processing, setProcessing] = useState(false);
     const [copied, setCopied] = useState(false);
     const [savingView, setSavingView] = useState(false);
+    const [confirmingReplace, setConfirmingReplace] = useState(false);
     /* One request at a time: a share response carries the list's props and would undo a view still being saved. */
     const busy = processing || savingView;
     const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -36,6 +37,7 @@ export default function ShareListDialog({
     useEffect(() => {
         if (open) {
             setCopied(false);
+            setConfirmingReplace(false);
         }
     }, [open]);
 
@@ -45,21 +47,34 @@ export default function ShareListDialog({
         }
     }, []);
 
-    /* The dialog stays open across the toggle so the link appears in place. */
+    /* The dialog stays open across these visits so the link appears in place. */
+    const visitOptions = {
+        preserveScroll: true,
+        preserveState: true,
+        onStart: () => setProcessing(true),
+        onFinish: () => setProcessing(false),
+    };
+
     function toggleSharing() {
-        const options = {
-            preserveScroll: true,
-            preserveState: true,
-            onStart: () => setProcessing(true),
-            onFinish: () => setProcessing(false),
-        };
+        setConfirmingReplace(false);
 
         if (isShared) {
-            router.delete(`/lists/${listId}/share`, options);
+            router.delete(`/lists/${listId}/share`, visitOptions);
             return;
         }
 
-        router.post(`/lists/${listId}/share`, {}, options);
+        router.post(`/lists/${listId}/share`, {}, visitOptions);
+    }
+
+    function replaceLink() {
+        router.put(`/lists/${listId}/share`, {}, {
+            ...visitOptions,
+            onSuccess: () => {
+                setConfirmingReplace(false);
+                setCopied(false);
+                toast.success('New link created. The old one no longer works.');
+            },
+        });
     }
 
     function changeDefaultView(mode: ViewMode) {
@@ -160,10 +175,58 @@ export default function ShareListDialog({
                                 {copied ? 'Copied' : 'Copy'}
                             </Button>
                         </div>
-                        <Label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                            <Link2 size={12} strokeWidth={2} />
-                            This link never expires
-                        </Label>
+                        {confirmingReplace ? (
+                            <div
+                                role="group"
+                                aria-label="Replace link"
+                                style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}
+                            >
+                                <span style={{ flex: '1 1 200px', fontSize: 13.5, lineHeight: 1.5, color: 'var(--fg2)' }}>
+                                    The current link will stop working for everyone who has it.
+                                </span>
+                                {/* Cancel takes the place of the first button, so a double click changes nothing. */}
+                                <div style={{ display: 'flex', gap: 8, marginLeft: 'auto' }}>
+                                    <Button
+                                        variant="danger"
+                                        size="sm"
+                                        type="button"
+                                        onClick={replaceLink}
+                                        disabled={busy}
+                                        id="confirm-replace-link-button"
+                                    >
+                                        Replace link
+                                    </Button>
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        type="button"
+                                        onClick={() => setConfirmingReplace(false)}
+                                        disabled={busy}
+                                        autoFocus
+                                    >
+                                        Cancel
+                                    </Button>
+                                </div>
+                            </div>
+                        ) : (
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                                <Label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                                    <Link2 size={12} strokeWidth={2} />
+                                    Works until you replace it
+                                </Label>
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    type="button"
+                                    icon={RefreshCw}
+                                    onClick={() => setConfirmingReplace(true)}
+                                    disabled={busy}
+                                    id="replace-link-button"
+                                >
+                                    Replace link
+                                </Button>
+                            </div>
+                        )}
                     </div>
                 )}
 
