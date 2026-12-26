@@ -40,7 +40,7 @@
             <script type="application/ld+json">{!! json_encode($meta->structuredData, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!}</script>
         @endif
 
-        <script>
+        <script nonce="{{ Vite::cspNonce() }}">
             (function () {
                 var stored = localStorage.getItem('theme');
                 var theme = stored === 'dark' ? 'dark' : 'light';
