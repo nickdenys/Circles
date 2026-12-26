@@ -64,7 +64,7 @@ class AlbumListAlbumController extends Controller
                 'total_tracks' => $album->total_tracks,
                 'release_date' => $album->release_date,
                 'spotify_uri' => $album->spotify_uri,
-                'genres' => $album->genres ?? [],
+                'genres' => $album->genresFor($albumList->user_id),
                 'note' => null,
             ],
         ], 201);

@@ -10,7 +10,7 @@ use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Tool;
 
-#[Description('Replace the genres of an album that is in one of the user\'s lists. Genres belong to the album itself, so the change shows in every list that contains it. Automatic genre lookups no longer overwrite them. Pass an empty array to clear the genres and let the next list refresh look them up again.')]
+#[Description('Replace the genres of an album that is in one of the user\'s lists. The change shows in all of the user\'s lists that contain the album, including shared ones, and never in the lists of other users. Pass an empty array to remove the user\'s own genres and show the automatic ones again.')]
 class SetAlbumGenres extends Tool
 {
     /**
@@ -39,20 +39,21 @@ class SetAlbumGenres extends Tool
             ->values()
             ->all();
 
-        $album->update([
-            'genres' => $genres,
-            'has_manual_genres' => $genres !== [],
-        ]);
+        if ($genres === []) {
+            $album->genreOverrides()->where('user_id', $request->user()->id)->delete();
+        } else {
+            $album->genreOverrides()->updateOrCreate(['user_id' => $request->user()->id], ['genres' => $genres]);
+        }
 
         return Response::json([
             'message' => $genres === []
-                ? "Cleared the genres of \"{$album->title}\"."
+                ? "Removed your own genres of \"{$album->title}\". It shows the automatic ones again."
                 : "Set the genres of \"{$album->title}\" to ".implode(', ', $genres).'.',
             'album' => [
                 'spotify_id' => $album->spotify_id,
                 'title' => $album->title,
                 'artists' => $album->artists,
-                'genres' => $genres,
+                'genres' => $album->genresFor($request->user()->id),
             ],
         ]);
     }
@@ -60,7 +61,7 @@ class SetAlbumGenres extends Tool
     /**
      * Get the tool's input schema.
      *
-     * @return array<string, \Illuminate\Contracts\JsonSchema\JsonSchema>
+     * @return array<string, JsonSchema>
      */
     public function schema(JsonSchema $schema): array
     {

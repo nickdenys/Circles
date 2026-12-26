@@ -33,6 +33,8 @@ class GetListAlbums extends Tool
             return Response::error('List not found.');
         }
 
+        $list->load(['albums.genreOverrides' => fn ($query) => $query->where('user_id', $user->id)]);
+
         $reviews = AlbumReview::query()
             ->where('user_id', $user->id)
             ->whereIn('album_id', $list->albums->pluck('id'))
@@ -45,7 +47,7 @@ class GetListAlbums extends Tool
             'artists' => $album->artists,
             'cover_url' => $album->cover_url,
             'release_date' => $album->release_date,
-            'genres' => $album->genres,
+            'genres' => $album->genresFor($user->id),
             'album_type' => $album->album_type,
             'total_tracks' => $album->total_tracks,
             'runtime_ms' => $album->runtime_ms,
@@ -61,7 +63,7 @@ class GetListAlbums extends Tool
     /**
      * Get the tool's input schema.
      *
-     * @return array<string, \Illuminate\Contracts\JsonSchema\JsonSchema>
+     * @return array<string, JsonSchema>
      */
     public function schema(JsonSchema $schema): array
     {

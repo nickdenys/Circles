@@ -148,7 +148,7 @@ class AlbumListController extends Controller
                     'total_tracks' => $album->total_tracks,
                     'release_date' => $album->release_date,
                     'spotify_uri' => $album->spotify_uri,
-                    'genres' => $album->genres ?? [],
+                    'genres' => $album->genresFor($albumList->user_id),
                     'note' => $album->pivot->note,
                     ...$this->reviewPayloadFor($albumList, $reviews, $album->id),
                 ]),
@@ -190,7 +190,7 @@ class AlbumListController extends Controller
                     'totalTracks' => $album->total_tracks,
                     'releaseDate' => $album->release_date,
                     'spotifyUri' => $album->spotify_uri,
-                    'genres' => $album->genres ?? [],
+                    'genres' => $album->genresFor($albumList->user_id),
                     'note' => $album->pivot->note,
                     ...$this->reviewPayloadFor($albumList, $reviews, $album->id),
                 ]);

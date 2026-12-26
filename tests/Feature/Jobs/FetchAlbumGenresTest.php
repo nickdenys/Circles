@@ -2,6 +2,7 @@
 
 use App\Jobs\FetchAlbumGenres;
 use App\Models\Album;
+use App\Models\AlbumGenreOverride;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
@@ -232,12 +233,13 @@ test('a lookup fails for good after the last attempt', function () {
 });
 
 test('job leaves manually set genres alone', function () {
-    $album = Album::factory()->create(['genres' => ['emo'], 'has_manual_genres' => true]);
+    $album = Album::factory()->create(['title' => 'Test Album', 'artists' => 'Test Artist', 'genres' => []]);
+    $override = AlbumGenreOverride::factory()->create(['album_id' => $album->id, 'genres' => ['emo']]);
 
-    Http::fake();
+    fakeDiscogs([discogsResult('Test Artist - Test Album', ['Dream Pop'])]);
 
-    (new FetchAlbumGenres($album, bypassCache: true))->handle();
+    (new FetchAlbumGenres($album))->handle();
 
-    expect($album->refresh()->genres)->toBe(['emo']);
-    Http::assertNothingSent();
+    expect($album->refresh()->genres)->toBe(['dream pop']);
+    expect($album->genresFor($override->user_id))->toBe(['emo']);
 });

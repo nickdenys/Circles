@@ -3,9 +3,12 @@
 namespace App\Http\Controllers\Concerns;
 
 use App\Enums\AlbumSort;
+use App\Models\Album;
 use App\Models\AlbumList;
 use App\Models\AlbumListAlbum;
 use Illuminate\Contracts\Pagination\Paginator;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Http\Request;
 
 trait ResolvesListAlbums
@@ -52,7 +55,8 @@ trait ResolvesListAlbums
      */
     protected function sortedAlbums(AlbumList $albumList, AlbumSort $sort, string $direction, ?string $release = null): Paginator
     {
-        $query = $albumList->albums();
+        $query = $albumList->albums()
+            ->with(['genreOverrides' => fn ($query) => $query->where('user_id', $albumList->user_id)]);
 
         $this->applyReleaseFilter($query, $release);
 
@@ -64,7 +68,7 @@ trait ResolvesListAlbums
     /**
      * Narrow an albums query to releases from the current year or from earlier years.
      *
-     * @param  \Illuminate\Database\Eloquent\Builder<AlbumListAlbum>|\Illuminate\Database\Eloquent\Relations\BelongsToMany<\App\Models\Album, AlbumList>  $query
+     * @param  Builder<AlbumListAlbum>|BelongsToMany<Album, AlbumList>  $query
      * @param  'current'|'older'|null  $release
      */
     protected function applyReleaseFilter($query, ?string $release): void
