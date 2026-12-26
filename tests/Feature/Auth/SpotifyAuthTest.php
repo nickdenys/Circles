@@ -3,9 +3,11 @@
 use App\Models\AlbumList;
 use App\Models\AlbumListSlugHistory;
 use App\Models\User;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Config;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as SocialiteUser;
+use Tests\TestCase;
 
 beforeEach(function () {
     $this->spotifyUser = (new SocialiteUser)->setRaw([
@@ -154,13 +156,55 @@ test('user can log out', function () {
     $this->assertGuest();
 });
 
-test('user is remembered after login', function () {
-    Socialite::fake('spotify', $this->spotifyUser);
+/**
+ * Log in through Spotify, then drop the session and keep only the remember cookie.
+ */
+function keepOnlyRememberCookie(TestCase $test): void
+{
+    Socialite::fake('spotify', $test->spotifyUser);
 
-    $this->get(route('spotify.callback'));
+    $name = Auth::guard('web')->getRecallerName();
+    $cookie = $test->get(route('spotify.callback'))->getCookie($name);
 
-    $user = User::where('spotify_id', 'spotify_123')->first();
-    expect($user->remember_token)->not->toBeNull();
+    expect($cookie->getExpiresTime())->toBe(now()->addDays(30)->getTimestamp());
+
+    $test->flushSession();
+    Auth::forgetGuards();
+    $test->withCookie($name, $cookie->getValue());
+}
+
+test('user is still logged in after the session ends', function () {
+    $this->freezeSecond();
+    keepOnlyRememberCookie($this);
+
+    $this->get(route('home'))->assertSuccessful();
+
+    $this->assertAuthenticatedAs(User::where('spotify_id', 'spotify_123')->first());
+});
+
+test('a remembered login ends when the user logs out', function () {
+    $this->freezeSecond();
+    keepOnlyRememberCookie($this);
+
+    $this->post(route('logout'))->assertRedirect(route('login'));
+    Auth::forgetGuards();
+
+    $this->get(route('home'))->assertRedirect(route('login'));
+    $this->assertGuest();
+});
+
+test('a remembered login ends when the user is taken off the allowlist', function () {
+    $this->freezeSecond();
+    keepOnlyRememberCookie($this);
+
+    Config::set('app.signup_allowlist', ['someone_else']);
+    $this->get(route('home'))
+        ->assertRedirect(route('login'))
+        ->assertSessionHas('error');
+
+    Config::set('app.signup_allowlist', ['spotify_123']);
+    Auth::forgetGuards();
+    $this->get(route('home'))->assertRedirect(route('login'));
 });
 
 test('user model correctly detects expired spotify token', function () {

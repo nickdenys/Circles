@@ -67,6 +67,15 @@ class User extends Authenticatable
     }
 
     /**
+     * Users only log in through Spotify and have no password. Laravel ignores the
+     * remember cookie when this is null, so it has to be a string.
+     */
+    public function getAuthPassword(): string
+    {
+        return '';
+    }
+
+    /**
      * Determine if the signup allowlist lets the user in. An empty allowlist restricts nobody.
      */
     public function isAllowlisted(): bool
