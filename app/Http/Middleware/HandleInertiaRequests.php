@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\User;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -35,17 +36,19 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
+        $user = fn (): ?User => $request->user()?->isAllowlisted() ? $request->user() : null;
+
         return [
             ...parent::share($request),
             'appName' => config('app.name'),
-            'auth' => fn () => $request->user()
+            'auth' => fn () => $user()
                 ? [
-                    'user' => $request->user()->only('id', 'name', 'avatar'),
+                    'user' => $user()->only('id', 'name', 'avatar'),
                 ]
                 : null,
             'currentRouteName' => $request->route()?->getName(),
-            'sidebarLists' => fn () => $request->user()
-                ? $request->user()
+            'sidebarLists' => fn () => $user()
+                ? $user()
                     ->albumLists()
                     ->withCount('albums')
                     ->orderByRaw("CASE WHEN type IN ('system', 'reviewed') THEN 0 ELSE 1 END")

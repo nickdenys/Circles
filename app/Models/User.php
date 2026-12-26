@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\AlbumListMode;
+use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -12,7 +13,7 @@ use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
 {
-    /** @use HasFactory<\Database\Factories\UserFactory> */
+    /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, Notifiable;
 
     /**
@@ -63,6 +64,16 @@ class User extends Authenticatable
         static::created(function (User $user): void {
             $user->ensureSystemLists();
         });
+    }
+
+    /**
+     * Determine if the signup allowlist lets the user in. An empty allowlist restricts nobody.
+     */
+    public function isAllowlisted(): bool
+    {
+        $allowlist = config('app.signup_allowlist');
+
+        return empty($allowlist) || in_array($this->spotify_id, $allowlist, true);
     }
 
     /**

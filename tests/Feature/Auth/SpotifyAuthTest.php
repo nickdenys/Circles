@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\AlbumList;
+use App\Models\AlbumListSlugHistory;
 use App\Models\User;
 use Illuminate\Support\Facades\Config;
 use Laravel\Socialite\Facades\Socialite;
@@ -167,4 +169,92 @@ test('user model correctly detects expired spotify token', function () {
 
     $expiredUser = User::factory()->withExpiredToken()->create();
     expect($expiredUser->isSpotifyTokenExpired())->toBeTrue();
+});
+
+test('a logged in user taken off the allowlist is logged out', function () {
+    $user = User::factory()->create();
+    $rememberToken = $user->remember_token;
+
+    Config::set('app.signup_allowlist', [$user->spotify_id]);
+    $this->actingAs($user)->get(route('home'))->assertSuccessful();
+
+    Config::set('app.signup_allowlist', ['someone_else']);
+    $this->get(route('home'))
+        ->assertRedirect(route('login'))
+        ->assertSessionHas('error');
+
+    $this->assertGuest();
+    expect($user->fresh()->remember_token)->not->toBe($rememberToken);
+});
+
+test('a background request from a user taken off the allowlist is unauthorized', function () {
+    Config::set('app.signup_allowlist', ['someone_else']);
+
+    $this->actingAs(User::factory()->create())
+        ->getJson(route('lists.index'))
+        ->assertUnauthorized();
+
+    $this->get(route('home'))
+        ->assertRedirect(route('login'))
+        ->assertSessionHas('error');
+
+    $this->assertGuest();
+});
+
+test('a user taken off the allowlist is logged out before the url is looked up', function (string $method, string $url, array $headers, int $status) {
+    $user = User::factory()->create();
+    $list = AlbumList::factory()->create(['user_id' => $user->id, 'slug' => 'new-name']);
+    AlbumListSlugHistory::query()->create([
+        'album_list_id' => $list->id,
+        'user_id' => $user->id,
+        'slug' => 'old-name',
+        'created_at' => now(),
+    ]);
+    Config::set('app.signup_allowlist', ['someone_else']);
+
+    $this->actingAs($user)
+        ->call($method, $url, server: $headers)
+        ->assertStatus($status)
+        ->assertRedirect(route('login'));
+
+    $this->assertGuest();
+})->with([
+    'renamed list' => ['GET', '/lists/old-name', [], 302],
+    'missing list' => ['GET', '/lists/nope', [], 302],
+    'missing list id through Inertia' => ['PUT', '/lists/99999', ['HTTP_X_INERTIA' => 'true'], 303],
+]);
+
+test('an existing user taken off the allowlist cannot log in again', function () {
+    $user = User::factory()->create(['spotify_id' => 'spotify_123', 'spotify_token' => 'old-token']);
+    Config::set('app.signup_allowlist', ['someone_else']);
+    Socialite::fake('spotify', $this->spotifyUser);
+
+    $this->get(route('spotify.callback'))
+        ->assertRedirect(route('login'))
+        ->assertSessionHas('error');
+
+    $this->assertGuest();
+    expect($user->fresh()->spotify_token)->toBe('old-token');
+});
+
+test('production takes no new users while the allowlist is empty', function () {
+    $this->app['env'] = 'production';
+    Socialite::fake('spotify', $this->spotifyUser);
+
+    $this->get(route('spotify.callback'))
+        ->assertRedirect(route('login'))
+        ->assertSessionHas('error');
+
+    $this->assertGuest();
+    expect(User::count())->toBe(0);
+});
+
+test('existing users can still log in to production while the allowlist is empty', function () {
+    User::factory()->create(['spotify_id' => 'spotify_123']);
+    $this->app['env'] = 'production';
+    Socialite::fake('spotify', $this->spotifyUser);
+
+    $this->get(route('spotify.callback'))->assertRedirect(route('home'));
+
+    $this->assertAuthenticated();
 });

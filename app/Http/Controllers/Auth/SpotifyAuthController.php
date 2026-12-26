@@ -34,21 +34,24 @@ class SpotifyAuthController extends Controller
 
     /**
      * Handle the callback from Spotify after authorization.
+     *
+     * Production takes no new users while the allowlist is empty, so a missing
+     * setting cannot open signups to everyone. Existing users can still log in.
      */
     public function callback(): RedirectResponse
     {
         $spotifyUser = Socialite::driver('spotify')->user();
 
-        $allowlist = config('app.signup_allowlist');
+        $user = User::query()->firstOrNew(['spotify_id' => $spotifyUser->getId()]);
 
-        if (! empty($allowlist) && ! in_array($spotifyUser->getId(), $allowlist, true)) {
+        $signupsAreClosed = empty(config('app.signup_allowlist')) && app()->isProduction();
+
+        if (! $user->isAllowlisted() || (! $user->exists && $signupsAreClosed)) {
             return redirect()->route('login')->with(
                 'error',
                 sprintf('Your Spotify account isn\'t authorized to use %s.', config('app.name')),
             );
         }
-
-        $user = User::query()->firstOrNew(['spotify_id' => $spotifyUser->getId()]);
 
         $user->fill([
             'name' => $this->displayName($spotifyUser->getName(), $spotifyUser->getId(), $user->name),

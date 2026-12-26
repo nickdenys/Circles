@@ -14,6 +14,7 @@ use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\SharedAlbumListController;
 use App\Http\Controllers\SitemapController;
 use App\Http\Controllers\SpotifySearchController;
+use App\Http\Middleware\EnsureUserIsAllowlisted;
 use App\Support\PageMeta;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -41,7 +42,7 @@ Route::get('/shared/{shareHash}', SharedAlbumListController::class)
     ->where('shareHash', '[A-Za-z0-9]+')
     ->name('lists.shared');
 
-Route::middleware('auth')->group(function (): void {
+Route::middleware(['auth', EnsureUserIsAllowlisted::class])->group(function (): void {
     Route::post('/logout', [SpotifyAuthController::class, 'logout'])->name('logout');
     Route::get('/auth/spotify/reconnect', [SpotifyAuthController::class, 'reconnect'])->name('spotify.reconnect');
 

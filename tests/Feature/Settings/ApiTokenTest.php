@@ -3,9 +3,13 @@
 use App\Models\User;
 
 test('authenticated user can view settings page with token list', function () {
+    $this->travelTo('2026-12-26');
+
     $user = User::factory()->create();
     $user->createToken('First Token');
     $user->createToken('Second Token');
+
+    $this->travel(3)->months();
 
     $this->actingAs($user)
         ->get(route('settings.index'))
@@ -15,6 +19,7 @@ test('authenticated user can view settings page with token list', function () {
             ->has('tokens', 2)
             ->has('tokens.0.name')
             ->has('tokens.0.created_at')
+            ->where('tokens.0.expires_on', '26 Dec 2027')
         );
 });
 

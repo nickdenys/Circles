@@ -20,6 +20,7 @@ interface Token {
     name: string;
     last_used_at: string | null;
     created_at: string;
+    expires_on: string;
 }
 
 interface AuthUser {
@@ -208,6 +209,7 @@ function TokenRow({ token, onDelete, isLast }: { token: Token; onDelete: (id: nu
                 <Label style={{ fontSize: 10 }}>
                     Created {token.created_at}
                     {token.last_used_at && ` · Last used ${token.last_used_at}`}
+                    {` · Expires ${token.expires_on}`}
                 </Label>
             </div>
             <button
@@ -610,7 +612,7 @@ export default function Index() {
                                             </span>
                                             {tokens.length > 0 && (
                                                 <Label style={{ fontSize: 10 }}>
-                                                    {tokens.length} active
+                                                    {tokens.length} total
                                                 </Label>
                                             )}
                                         </div>

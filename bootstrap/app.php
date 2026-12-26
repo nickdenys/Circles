@@ -2,11 +2,13 @@
 
 use App\Exceptions\SpotifyAuthExpired;
 use App\Exceptions\SpotifyUnavailable;
+use App\Http\Middleware\EnsureUserIsAllowlisted;
 use App\Http\Middleware\HandleInertiaRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\SubstituteBindings;
 use Inertia\Inertia;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -18,6 +20,14 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->web(append: HandleInertiaRequests::class);
+
+        /**
+         * Check the allowlist before route binding can answer with a 404 or a redirect, but
+         * inside the Inertia middleware, which turns redirects after a PUT into a 303.
+         */
+        $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: EnsureUserIsAllowlisted::class);
+        $middleware->prependToPriorityList(before: EnsureUserIsAllowlisted::class, prepend: HandleInertiaRequests::class);
+
         $middleware->trustProxies(
             at: '*',
             headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PROTO,

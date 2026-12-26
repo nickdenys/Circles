@@ -24,6 +24,7 @@ class SettingsController extends Controller
                 'name' => $token->name,
                 'last_used_at' => $token->last_used_at?->diffForHumans(),
                 'created_at' => $token->created_at->diffForHumans(),
+                'expires_on' => $token->created_at->addMinutes(config('sanctum.expiration'))->format('j M Y'),
             ]);
 
         return Inertia::render('Settings/Index', [

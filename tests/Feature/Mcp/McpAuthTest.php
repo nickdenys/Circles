@@ -60,3 +60,29 @@ test('authenticated requests are throttled to 60 per minute', function () {
     $this->postJson('/mcp', $payload, $headers)
         ->assertStatus(429);
 });
+
+test('a token stops working once its user is taken off the allowlist', function (string $method, string $url) {
+    $user = User::factory()->create();
+    $headers = ['Authorization' => 'Bearer '.$user->createToken('test-token')->plainTextToken];
+    $payload = ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'ping'];
+
+    config(['app.signup_allowlist' => [$user->spotify_id]]);
+    $this->json($method, $url, $payload, $headers)->assertSuccessful();
+
+    config(['app.signup_allowlist' => ['someone_else']]);
+    $this->json($method, $url, $payload, $headers)->assertUnauthorized();
+})->with([
+    'mcp' => ['POST', '/mcp'],
+    'api' => ['GET', '/api/user'],
+]);
+
+test('a token expires after a year', function () {
+    $headers = ['Authorization' => 'Bearer '.User::factory()->create()->createToken('test-token')->plainTextToken];
+
+    $this->travel(364)->days();
+    $this->getJson('/api/user', $headers)->assertSuccessful();
+
+    $this->travel(2)->days();
+    $this->app['auth']->forgetGuards();
+    $this->getJson('/api/user', $headers)->assertUnauthorized();
+});

@@ -266,6 +266,22 @@ test('a shared list names its owner without exposing the rest of their account',
         );
 });
 
+test('a visitor taken off the allowlist sees a shared list as a guest', function () {
+    $list = AlbumList::factory()->create();
+    $list->share();
+    $visitor = User::factory()->create();
+
+    config(['app.signup_allowlist' => ['someone_else']]);
+
+    $this->actingAs($visitor)
+        ->get($list->shareUrl())
+        ->assertSuccessful()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('auth', null)
+            ->where('sidebarLists', [])
+        );
+});
+
 test('the share dialog sets the default view, apart from the view the owner browses in', function () {
     expect(file_get_contents(resource_path('js/Pages/Lists/ShareListDialog.tsx')))
         ->toContain('.patch(`/lists/${listId}/view`, { view_mode: mode }')

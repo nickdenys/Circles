@@ -110,8 +110,9 @@ return [
     | Signup Allowlist
     |--------------------------------------------------------------------------
     |
-    | Comma-separated Spotify IDs that are allowed to sign up. When empty,
-    | signup is open to anyone who completes the Spotify OAuth flow.
+    | Comma-separated Spotify IDs that are allowed to use the app. Removing an
+    | ID ends that user's access. When empty, anyone can sign up, except in
+    | production, where existing users keep access but nobody new can join.
     |
     */
 
